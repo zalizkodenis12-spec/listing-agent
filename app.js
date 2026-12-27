@@ -475,9 +475,9 @@ function sleep(ms) {
 
 function getStepDelay() {
   const speed = document.getElementById("speedSelect")?.value || "normal";
-  if (speed === "fast") return 38;
-  if (speed === "slow") return 260;
-  return 105;
+  if (speed === "fast") return 14;
+  if (speed === "slow") return 220;
+  return 75;
 }
 
 function setActiveStep(stepIdx) {
