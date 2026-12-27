@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>VerdeList AI — Агент размещения недвижимости в Испании</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Sticky GiftKit-style Topbar -->
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-mark">V</div>
+      <div>
+        <div class="brand">VerdeList <span>AI</span></div>
+      </div>
+      <span id="agentStatusPill" class="pill"><span class="dot"></span> Готов к запуску</span>
+      <span id="exclusionPill" class="pill outline">Без Idealista и Fotocasa</span>
+      <span id="engineModePill" class="pill dashed" onclick="openBackendModal()" style="cursor:pointer;" title="Настроить подключение к Python/Playwright бэкенду">Режим: Автономный Web</span>
+    </div>
+
+    <div class="row-wrap">
+      <button id="heroRunBtn" class="start-hero" onclick="startOrStopRun()">▶ Запустить по 30 площадкам</button>
+      <button class="ghost small" onclick="runDeduplicationTest()" title="Повторный запуск проверит уже поданные площадки и пропустит дубликаты">↻ Повтор (дедупликация)</button>
+      <button class="ghost small" onclick="exportCSV()">↓ CSV отчёт</button>
+      <button class="ghost small" onclick="exportKyeroXML()">↓ Kyero XML</button>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="nav-wrap">
+    <div class="nav-tabs">
+      <button class="tab-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">Дашборд и запуск</button>
+      <button class="tab-btn" data-tab="property" onclick="switchTab('property')">Карточка объекта и фото</button>
+      <button class="tab-btn" data-tab="registry" onclick="switchTab('registry')">Реестр 30 площадок</button>
+      <button class="tab-btn" data-tab="architecture" onclick="switchTab('architecture')">Адаптеры и подключение сайтов</button>
+      <button class="tab-btn" data-tab="guide" onclick="switchTab('guide')">Инструкция и деплой</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Active Property Quick Bar (always visible) -->
+    <section class="prop-banner">
+      <div class="row-wrap" style="gap: 12px;">
+        <img id="bannerThumb" class="prop-thumb" alt="Фото объекта" />
+        <div>
+          <div style="font-weight: 800; font-size: 14.5px; color: var(--text);" id="bannerTitle">Загрузка объекта...</div>
+          <div class="muted" id="bannerMeta">Испания • ...</div>
+        </div>
+      </div>
+      <div class="row-wrap">
+        <select id="propertySelect" style="width: 245px;" onchange="selectProperty(this.value)"></select>
+        <button class="ghost small" onclick="createNewProperty()">+ Другой объект</button>
+        <button class="ghost small" onclick="switchTab('property')">Редактировать</button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: DASHBOARD & LIVE EXECUTION ==================== -->
+    <div id="tab-dashboard" class="tab-view" style="display: grid; gap: 14px;">
+      <!-- 5 Status Metrics -->
+      <div class="stats-row-5">
+        <div class="stat-card">
+          <div class="stat-label">Площадок в реестре</div>
+          <div id="stTotal" class="stat-val">30</div>
+          <div class="stat-sub">Испания и Европа</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Опубликовано</div>
+          <div id="stPublished" class="stat-val">0</div>
+          <div class="stat-sub">Прямой API / XML / форма</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">На модерации</div>
+          <div id="stModeration" class="stat-val">0</div>
+          <div class="stat-sub">Отправлено, ждёт проверку</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Действие владельца</div>
+          <div id="stOwnerAction" class="stat-val">0</div>
+          <div class="stat-sub">SMS / 2FA / оплата / вход</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Ошибки / Ограничения</div>
+          <div id="stError" class="stat-val">0</div>
+          <div class="stat-sub">Есть замены в реестре</div>
+        </div>
+      </div>
+
+      <!-- Live Pipeline Control Card -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Живой рабочий цикл агента</h3>
+            <p class="card-sub" id="runSubtitle">Нажмите «Запустить по 30 площадкам», чтобы пройти полный цикл: проверка дубликатов, маппинг полей, загрузка фото и отправка.</p>
+          </div>
+          <div class="row-wrap">
+            <select id="speedSelect" style="width: 165px;">
+              <option value="fast">Скорость: Быстрая (демо)</option>
+              <option value="normal" selected>Скорость: Реалистичная</option>
+              <option value="slow">Скорость: Подробная</option>
+            </select>
+            <button class="ghost small" onclick="resolveOwnerActions()" id="confirmOwnerBtn">✓ Подтвердить действия владельца</button>
+            <button class="ghost small" onclick="applyAllReplacements()" title="Заменить площадки с ограничениями автоматизации на рабочие альтернативы">⇄ Применить замены</button>
+            <button class="ghost small" onclick="resetCurrentPropertyStatuses()">↺ Сбросить статусы</button>
+          </div>
+        </div>
+
+        <div class="row between" style="margin-bottom: 6px;">
+          <span class="muted" id="progressLabel">Прогресс: 0 / 30 площадок</span>
+          <span class="notice" id="currentPortalLabel">Ожидание запуска</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill" style="width: 0%;"></div>
+        </div>
+
+        <!-- 6 Core Pipeline Stages -->
+        <div class="pipeline-steps" id="pipelineSteps">
+          <div class="step-box" data-step="0"><div class="step-num">ШАГ 1</div><div class="step-title">Проверка дубликата</div></div>
+          <div class="step-box" data-step="1"><div class="step-num">ШАГ 2</div><div class="step-title">Маппинг полей</div></div>
+          <div class="step-box" data-step="2"><div class="step-num">ШАГ 3</div><div class="step-title">Выбор категории</div></div>
+          <div class="step-box" data-step="3"><div class="step-num">ШАГ 4</div><div class="step-title">Загрузка фото</div></div>
+          <div class="step-box" data-step="4"><div class="step-num">ШАГ 5</div><div class="step-title">Отправка формы / XML</div></div>
+          <div class="step-box" data-step="5"><div class="step-num">ШАГ 6</div><div class="step-title">Сохранение статуса</div></div>
+        </div>
+      </div>
+
+      <!-- Two Columns: Live Mapped Form Preview + Live Execution Log -->
+      <div class="grid-asymmetric">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Живое заполнение площадки (Payload &amp; Form Preview)</h3>
+              <p class="card-sub">Отображает, какие поля и на каком языке агент передаёт на текущую площадку</p>
+            </div>
+            <span id="liveMethodTag" class="tag">Ожидание</span>
+          </div>
+          <div id="liveFormPreview" class="live-preview">
+            <div class="muted">Запустите агента или нажмите на любую площадку в реестре, чтобы увидеть сопоставленные поля формы / XML-пакет.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Живой лог агента</h3>
+              <p class="card-sub">Фиксирует дедупликацию, шаги и подтверждения</p>
+            </div>
+            <button class="ghost small" onclick="clearLogs()">Очистить</button>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr><th>Время</th><th>Площадка</th><th>Событие</th></tr>
+              </thead>
+              <tbody id="logsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Live Summary Table of 30 Portals -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Сводка результатов размещения (30 площадок)</h3>
+            <p class="card-sub">Фактический статус, ID подтверждения / ссылка, ограничения и быстрый перезапуск по каждой площадке</p>
+          </div>
+          <div class="row-wrap">
+            <button class="ghost small" onclick="retryErrorsOnly()">↻ Повторить только ошибки</button>
+            <button class="ghost small" onclick="exportJSON()">↓ JSON отчёт</button>
+            <button class="ghost small" onclick="switchTab('registry')">Открыть полный реестр →</button>
+          </div>
+        </div>
+        <div class="table-wrap scroll-tall">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Площадка</th>
+                <th>Страна</th>
+                <th>Интеграция</th>
+                <th>Статус</th>
+                <th>Ссылка / Подтверждение</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody id="dashboardResultsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: PROPERTY CARD & OWNER INTAKE ==================== -->
+    <div id="tab-property" class="tab-view hidden" style="display: grid; gap: 14px;">
+      <div class="grid-2">
+        <!-- Left: Property Specs & Pricing -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Карточка объекта (данные владельца)</h3>
+              <p class="card-sub">Единый источник правды — заполняется 1 раз для всех 30 площадок</p>
+            </div>
+            <span id="propFingerprintBadge" class="tag">ID: ...</span>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Внутреннее название карточки</label>
+              <input id="pName" type="text" placeholder="Квартира в Аликанте, Playa de San Juan" />
+            </div>
+            <div class="field">
+              <label>Цена продажи (€ EUR)</label>
+              <input id="pPrice" type="number" min="10000" step="1000" />
+            </div>
+            <div class="field">
+              <label>Город (Испания)</label>
+              <input id="pCity" type="text" placeholder="Alicante" />
+            </div>
+            <div class="field">
+              <label>Провинция / Регион</label>
+              <input id="pProvince" type="text" placeholder="Alicante / Costa Blanca" />
+            </div>
+            <div class="field">
+              <label>Район / Адрес</label>
+              <input id="pDistrict" type="text" placeholder="Playa de San Juan, Av. Costa Blanca" />
+            </div>
+            <div class="field">
+              <label>Почтовый индекс (CP)</label>
+              <input id="pPostal" type="text" placeholder="03540" />
+            </div>
+            <div class="field">
+              <label>Площадь (м²)</label>
+              <input id="pArea" type="number" min="15" />
+            </div>
+            <div class="field">
+              <label>Спальни / Ванные</label>
+              <div class="row">
+                <input id="pBedrooms" type="number" min="0" placeholder="Спальни" title="Спальни" />
+                <input id="pBathrooms" type="number" min="1" placeholder="Ванные" title="Ванные" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Этаж / Год постройки</label>
+              <div class="row">
+                <input id="pFloor" type="text" placeholder="4 этаж" />
+                <input id="pYear" type="number" placeholder="2018" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Энергосертификат (CEE) / Кадастр</label>
+              <div class="row">
+                <select id="pEnergy" style="width: 95px;">
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                  <option value="C">C</option>
+                  <option value="D">D</option>
+                  <option value="E">E</option>
+                  <option value="En trámite">В процессе</option>
+                </select>
+                <input id="pCadastral" type="text" placeholder="Ref. Catastral" />
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Удобства (через запятую)</label>
+            <input id="pFeatures" type="text" placeholder="Терраса 18 м², Бассейн, Лифт, Парковка, Кондиционер, 300 м до моря" />
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Контактное лицо</label>
+              <input id="pContactName" type="text" />
+            </div>
+            <div class="field">
+              <label>Статус продавца</label>
+              <select id="pSellerType">
+                <option value="private">Собственник (Particular)</option>
+                <option value="agency">Агентство (Inmobiliaria / XML)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Телефон / WhatsApp</label>
+              <input id="pPhone" type="text" placeholder="+34 600 123 456" />
+            </div>
+            <div class="field">
+              <label>Email для подтверждений и лидов</label>
+              <input id="pEmail" type="email" placeholder="owner@example.com" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Photos, Multilingual Texts & Paid Consent -->
+        <div style="display: grid; gap: 14px; align-content: start;">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Фотографии квартиры</h3>
+                <p class="card-sub">Загрузите реальные фото (JPG/PNG/WebP) или используйте демо-набор. Первое фото — обложка.</p>
+              </div>
+              <span id="photoCountTag" class="tag">0 фото</span>
+            </div>
+
+            <div id="photoDropZone" class="photo-drop" onclick="document.getElementById('photoFileInput').click()">
+              <div style="font-weight: 700; color: var(--green-dark); margin-bottom: 4px;">+ Нажмите или перетащите фото квартиры сюда</div>
+              <div class="muted">Агент автоматически проверит лимит фото для каждой площадки (от 8 до 40 шт.)</div>
+              <input id="photoFileInput" type="file" accept="image/*" multiple class="hidden" onchange="handlePhotoUpload(event)" />
+            </div>
+            <div id="photoGrid" class="photo-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Текст объявления и языки публикации</h3>
+                <p class="card-sub">Агент выбирает нужный язык под страну площадки (ES, EN, DE, FR, IT, RU)</p>
+              </div>
+              <button class="ghost small" onclick="autoGenerateTranslations()">Авто-адаптация всех языков</button>
+            </div>
+
+            <div class="lang-chips" id="langChips">
+              <button class="lang-chip active" data-lang="es" onclick="switchDescLang('es')">ES (Испания)</button>
+              <button class="lang-chip" data-lang="en" onclick="switchDescLang('en')">EN (UK / EU)</button>
+              <button class="lang-chip" data-lang="de" onclick="switchDescLang('de')">DE (DACH)</button>
+              <button class="lang-chip" data-lang="fr" onclick="switchDescLang('fr')">FR (FR / BE)</button>
+              <button class="lang-chip" data-lang="ru" onclick="switchDescLang('ru')">RU (Инвесторы)</button>
+            </div>
+
+            <div class="field">
+              <label>Заголовок объявления (<span id="activeLangLabel">ES</span>)</label>
+              <input id="pTitleLang" type="text" oninput="updateCurrentLangText()" />
+            </div>
+            <div class="field">
+              <label>Описание объекта (<span id="activeLangLabel2">ES</span>)</label>
+              <textarea id="pDescLang" rows="4" oninput="updateCurrentLangText()"></textarea>
+            </div>
+
+            <!-- Paid Placement Approval -->
+            <div class="field" style="margin-top: 12px;">
+              <label>Согласование платных размещений</label>
+              <label class="checkbox-row">
+                <input id="pPaidApproved" type="checkbox" />
+                <span>
+                  <strong style="color: var(--green-dark);">Владелец согласовал платные размещения</strong><br />
+                  <span class="muted">Если выключено — платные площадки автоматически получат статус «Требуется действие владельца (оплата/согласование)» без списаний.</span>
+                </span>
+              </label>
+            </div>
+            <div class="row between" style="margin-top: 10px;">
+              <div class="row" style="width: 240px;">
+                <label style="margin: 0; white-space: nowrap;">Бюджет (€):</label>
+                <input id="pPaidBudget" type="number" min="0" step="50" style="width: 110px;" />
+              </div>
+              <div class="row">
+                <button onclick="savePropertyForm()">Сохранить карточку</button>
+                <button class="ghost" onclick="saveAndRun()">Сохранить и запустить ▶</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 3: REGISTRY OF 30 PORTALS ==================== -->
+    <div id="tab-registry" class="tab-view hidden" style="display: grid; gap: 14px;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Реестр 30 площадок Испании и Европы (исключены Idealista и Fotocasa)</h3>
+            <p class="card-sub">Полная база с условиями, стоимостью, способом автоматизации, ограничениями, заменами и фактическим статусом</p>
+          </div>
+          <div class="row-wrap">
+            <button class="ghost small" onclick="applyAllReplacements()">⇄ Заменить проблемные площадки</button>
+            <button class="ghost small" onclick="exportCSV()">↓ Скачать реестр CSV</button>
+            <button class="small" onclick="switchTab('architecture')">+ Подключить новую площадку</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <input id="filterSearch" type="text" placeholder="Поиск площадки, страны, URL..." oninput="renderRegistryTable()" />
+          <select id="filterCategory" onchange="renderRegistryTable()">
+            <option value="all">Все типы площадок</option>
+            <option value="Портал недвижимости">Портал недвижимости</option>
+            <option value="Инвестиционная">Инвестиционная</option>
+            <option value="Сайт объявлений">Сайт объявлений</option>
+          </select>
+          <select id="filterRegion" onchange="renderRegistryTable()">
+            <option value="all">Все страны</option>
+            <option value="Испания">Испания</option>
+            <option value="Европа">Другие страны Европы</option>
+          </select>
+          <select id="filterPrice" onchange="renderRegistryTable()">
+            <option value="all">Любая стоимость</option>
+            <option value="free">Бесплатно / Фримиум</option>
+            <option value="paid">Платно / Подписка</option>
+          </select>
+          <select id="filterStatus" onchange="renderRegistryTable()">
+            <option value="all">Все статусы</option>
+            <option value="published">Опубликовано</option>
+            <option value="moderation">На модерации</option>
+            <option value="owner_action">Действие владельца</option>
+            <option value="error">Ошибка / Ограничение</option>
+            <option value="pending">Ожидает</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Площадка и URL подачи</th>
+                <th>Страна / Тип</th>
+                <th>Условия и стоимость</th>
+                <th>Автоматизация</th>
+                <th>Ограничения и замена</th>
+                <th>Статус и результат</th>
+                <th>Действие</th>
+              </tr>
+            </thead>
+            <tbody id="registryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 4: ARCHITECTURE & EXTENSIBILITY ==================== -->
+    <div id="tab-architecture" class="tab-view hidden" style="display: grid; gap: 14px;">
+      <!-- Shared vs Site-Specific -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Общие данные и шаги (Core Pipeline — 80%)</h3>
+              <p class="card-sub">Одинаковы для всех 30+ площадок, не переписываются при добавлении сайта</p>
+            </div>
+            <span class="tag solid">Ядро агента</span>
+          </div>
+          <ul class="arch-list">
+            <li><strong>1. Каноническая модель объекта</strong>Цена в EUR, площадь м², спальни, ванные, координаты/индекс, энергосертификат, удобства, контакты владельца.</li>
+            <li><strong>2. Пайплайн фотографий</strong>Сортировка обложки, валидация разрешения/формата, авто-обрезка количества под лимит площадки.</li>
+            <li><strong>3. Локализация контента</strong>Выбор готового или переведённого заголовка и описания (ES / EN / DE / FR / RU) по языку площадки.</li>
+            <li><strong>4. Дедупликация (Idempotency)</strong>Хеш-ключ <code>(property_fingerprint, portal_id)</code> проверяется до старта: уже опубликованные или модерируемые объявления пропускаются.</li>
+            <li><strong>5. Политика бюджета и согласований</strong>Если площадка платная, а владелец не дал согласие — агент не тратит средства и ставит статус «Требуется действие владельца».</li>
+            <li><strong>6. Единый журнал и отчётность</strong>Сохранение статусов, ID подтверждения, ссылок, логов и экспорт в CSV / JSON / Kyero XML.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Зависит от конкретной площадки (Adapter — 20%)</h3>
+              <p class="card-sub">Вынесено в декларативный конфиг маппинга полей или отдельный коннектор</p>
+            </div>
+            <span class="tag white">Конфиг сайта</span>
+          </div>
+          <ul class="arch-list">
+            <li><strong>1. URL подачи и способ интеграции</strong>Официальный API, XML-фид (Kyero v3 / OpenImmo), либо Playwright-форма с предварительно сохранённой сессией.</li>
+            <li><strong>2. Маппинг полей (Field Mapping)</strong>Сопоставление канонических ключей с CSS-селекторами формы (<code>#price_eur</code>) или XML-тегами (<code>&lt;price&gt;</code>).</li>
+            <li><strong>3. Дерево категорий площадки</strong>Например: <code>Viviendas &gt; Pisos en venta</code> (ES) vs <code>Auslandsimmobilien &gt; Spanien &gt; Wohnung</code> (DE).</li>
+            <li><strong>4. Лимиты и обязательные атрибуты</strong>Макс. число фото (8–40), обязательность энергосертификата (CEE), кадастрового номера или типа продавца.</li>
+            <li><strong>5. Авторизация и ограничения</strong>Cookies/OAuth/API-ключ (настраивается заранее), наличие SMS/2FA, антибота или платного тарифа + указание замены.</li>
+            <li><strong>6. Парсер подтверждения</strong>Как извлечь ссылку на объявление или ID заявки со страницы успеха / ответа API.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Field Mapping Inspector + Add New Portal -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Инспектор маппинга полей площадки</h3>
+              <p class="card-sub">Посмотрите готовый конфиг адаптера и живой XML/JSON-пакет для любой из 30 площадок</p>
+            </div>
+            <select id="inspectorPortalSelect" style="width: 220px;" onchange="renderMappingInspector()"></select>
+          </div>
+          <div id="mappingInspectorContent"></div>
+          <div class="row-wrap" style="margin-top: 10px;">
+            <button class="ghost small" onclick="downloadPlaywrightAdapter()">↓ Скачать Playwright-скрипт (Python)</button>
+            <button class="ghost small" onclick="exportKyeroXML()">↓ Скачать Kyero v3 XML-фид</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Подключить новую площадку (Site #31+)</h3>
+              <p class="card-sub">Добавление через настройку маппинга полей без изменения кода ядра. Idealista и Fotocasa заблокированы.</p>
+            </div>
+            <span class="tag">No-code адаптер</span>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Название площадки</label>
+              <input id="npName" type="text" placeholder="Например: Fotocasa (заблокирует) или MundiCasa" />
+            </div>
+            <div class="field">
+              <label>Страна / Охват</label>
+              <input id="npCountry" type="text" placeholder="Испания / ЕС" />
+            </div>
+            <div class="field">
+              <label>Тип площадки</label>
+              <select id="npCategory">
+                <option value="Портал недвижимости">Портал недвижимости</option>
+                <option value="Инвестиционная">Инвестиционная</option>
+                <option value="Сайт объявлений">Сайт объявлений</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Способ автоматизации</label>
+              <select id="npMethod">
+                <option value="Kyero XML Feed">Kyero XML Feed</option>
+                <option value="OpenImmo XML">OpenImmo XML</option>
+                <option value="REST API">REST API</option>
+                <option value="Playwright Form">Playwright Form</option>
+                <option value="Semi-Auto">Полу-авто (подтверждение)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Ссылка на подачу объявления</label>
+              <input id="npUrl" type="url" placeholder="https://example.es/publicar" />
+            </div>
+            <div class="field">
+              <label>Стоимость / Условия</label>
+              <input id="npCost" type="text" placeholder="Бесплатно (до 3 объявлений)" />
+            </div>
+            <div class="field">
+              <label>Язык публикации</label>
+              <select id="npLang">
+                <option value="es">ES</option>
+                <option value="en">EN</option>
+                <option value="de">DE</option>
+                <option value="fr">FR</option>
+                <option value="ru">RU</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Платная площадка?</label>
+              <select id="npIsPaid">
+                <option value="false">Нет (Бесплатно / Фримиум)</option>
+                <option value="true">Да (Требует согласования)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>JSON маппинга полей (специфично для площадки)</label>
+            <textarea id="npMappingJson" rows="5">{
+  "category_path": "Viviendas > Pisos en venta",
+  "title_field": "input[name='title']",
+  "price_field": "input[name='price_eur']",
+  "area_field": "input[name='surface_m2']",
+  "photos_input": "input[type='file']",
+  "max_photos": 20
+}</textarea>
+          </div>
+          <div class="row between">
+            <span id="npError" class="notice"></span>
+            <button onclick="addCustomPortal()">+ Добавить площадку в реестр</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 5: INSTRUCTIONS & DEPLOY ==================== -->
+    <div id="tab-guide" class="tab-view hidden" style="display: grid; gap: 14px;">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Как запустить агента с другим объектом</h3>
+              <p class="card-sub">Пошаговая инструкция для владельца или риелтора (занимает 2 минуты)</p>
+            </div>
+            <span class="tag solid">Шаг за шагом</span>
+          </div>
+          <ul class="arch-list">
+            <li><strong>Шаг 1. Создайте карточку нового объекта</strong>Нажмите кнопку <code>+ Другой объект</code> в верхней панели или перейдите во вкладку «Карточка объекта и фото».</li>
+            <li><strong>Шаг 2. Заполните параметры и загрузите фото</strong>Укажите цену в €, город и провинцию Испании, площадь, комнаты, энергосертификат, контакты владельца и перетащите фотографии квартиры.</li>
+            <li><strong>Шаг 3. Выберите языки и согласуйте платные площадки</strong>Нажмите «Авто-адаптация всех языков» (или отредактируйте тексты вручную). Отметьте чекбокс согласования платных размещений и бюджет, если планируете использовать платные порталы.</li>
+            <li><strong>Шаг 4. Запустите размещение</strong>Нажмите главную кнопку <code>▶ Запустить по 30 площадкам</code>. Агент автоматически проверит дубликаты, сопоставит поля и заполнит/отправит объявление по всему реестру.</li>
+            <li><strong>Шаг 5. Обработайте статусы и экспортируйте отчёт</strong>Для площадок со статусом «Требуется действие владельца» подтвердите SMS/email/оплату, для площадок с ограничениями нажмите «Применить замены», затем скачайте <code>CSV отчёт</code> и <code>Kyero XML</code>.</li>
+            <li><strong>Шаг 6. Повторный запуск без дублей</strong>При нажатии <code>↻ Повтор (дедупликация)</code> агент пропустит все площадки, где объявление уже опубликовано или на модерации, и обработает только новые или исправленные.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Подключение реального Python + Playwright бэкенда и деплой</h3>
+              <p class="card-sub">Фронтенд работает автономно на Vercel, а для реальных браузерных сессий подключается FastAPI-бэкенд</p>
+            </div>
+            <button class="ghost small" onclick="openBackendModal()">Настроить URL бэкенда</button>
+          </div>
+          <ul class="arch-list">
+            <li><strong>1. Деплой фронтенда на Vercel (1 клик)</strong>Импортируйте репозиторий из GitHub в Vercel (Root Directory оставить пустым — корень репозитория). Сайт готов сразу без сборки!</li>
+            <li><strong>2. Локальный запуск реального бэкенда (FastAPI + Playwright)</strong>В папке <code>backend/</code> выполните:<br />
+              <code>pip install -r requirements.txt</code><br />
+              <code>playwright install chromium</code><br />
+              <code>uvicorn main:app --reload --port 8000</code>
+            </li>
+            <li><strong>3. Первичная авторизация на площадках</strong>Для сайтов с браузерной подачей выполните разовый вход командой <code>python backend/auth_session.py --portal pisos</code> — cookies сохранятся в <code>backend/sessions/</code>, далее агент работает сам.</li>
+            <li><strong>4. Автоматическая XML-синдикация (разрешённый канал)</strong>Подключите эндпоинт <code>/api/export/kyero.xml</code> (или скачанный <code>kyero_feed.xml</code>) в кабинетах Kyero, thinkSPAIN, Properstar, Green-Acres, SpainHouses и Indomio — объявления обновляются автоматически без капч.</li>
+            <li><strong>5. Безопасность и этика автоматизации</strong>Агент не обходит CAPTCHA и 2FA: при обнаружении защитной проверки или платного шага статус честно переводится в «Требуется действие владельца».</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal: Portal Details / Backend Settings -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="modalTitle">Детали</h3>
+        <button class="ghost small" onclick="closeModal()">✕ Закрыть</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <script src="./data/portals.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

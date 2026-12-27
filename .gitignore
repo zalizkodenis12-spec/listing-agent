@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.db
+*.sqlite3
+.env
+sessions/
+uploads/
+output/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
