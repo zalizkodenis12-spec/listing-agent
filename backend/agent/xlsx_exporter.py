@@ -68,55 +68,52 @@ def build_master_xlsx(
     interim_reports: list[dict[str, Any]],
     channel_items: list[dict[str, Any]],
 ) -> bytes:
-    status_ru = {
-        "published": "Опубликовано",
-        "moderation": "На модерации",
-        "owner_action": "Требуется действие владельца",
-        "error": "Ошибка / Ограничение",
+    status_uk = {
+        "published": "Опубліковано",
+        "moderation": "На модерації",
+        "owner_action": "Потрібна дія власника",
+        "error": "Помилка / Обмеження",
     }
-    health_ru = {
-        "active": "Активен (без ограничений)",
-        "limited": "Ограничение показов / рекомендаций",
-        "warning": "Предупреждение (автоматизация на паузе)",
-        "needs_login": "Требуется вход / авторизация",
-        "banned": "Заблокирован",
+    health_uk = {
+        "active": "Активний (без обмежень)",
+        "limited": "Обмеження показів / рекомендацій",
+        "warning": "Попередження (автоматизація на паузі)",
+        "needs_login": "Потрібен вхід / авторизація",
+        "banned": "Заблокований",
     }
 
     wa_items = [x for x in channel_items if x["channel"] == "whatsapp"]
     fb_items = [x for x in channel_items if x["channel"] == "facebook"]
     soc_items = [x for x in channel_items if x["channel"] == "socials"]
 
-    # Sheet 1: WhatsApp
     wa_rows: list[list[Any]] = [
-        ["#", "Агентство / Организация", "Рабочий контакт", "Статус (Отправлено / Не отправлено)", "Дата и время отправки", "Ответ агентства", "Причина (если не отправлено) / Заметка"]
+        ["#", "Агентство / Організація", "Робочий контакт", "Статус (Надіслано / Не надіслано)", "Дата і час відправки", "Відповідь агентства", "Причина (якщо не надіслано) / Примітка"]
     ]
     for i, item in enumerate(wa_items, start=1):
         wa_rows.append([i, item["title"], item["contact_or_url"], item["status"], item["action_dt"], item["response_or_metrics"], item["reason_or_note"]])
 
-    # Sheet 2: Facebook
     fb_rows: list[list[Any]] = [
-        ["#", "Группа Facebook", "Ссылка на группу / публикацию", "Статус публикации", "Дата и время", "Подтверждение / Реакции", "Примечание / Модерация"]
+        ["#", "Група Facebook", "Посилання на групу / публікацію", "Статус публікації", "Дата і час", "Підтвердження / Реакції", "Примітка / Модерація"]
     ]
     for i, item in enumerate(fb_items, start=1):
         fb_rows.append([i, item["title"], item["contact_or_url"], item["status"], item["action_dt"], item["response_or_metrics"], item["reason_or_note"]])
 
-    # Sheet 3: Сайты недвижимости (30+ portals live from DB)
     re_rows: list[list[Any]] = [
         [
             "#",
-            "Площадка (без Idealista и Fotocasa)",
-            "Страна",
-            "Тип площадки",
-            "Ссылка на подачу объявления",
-            "Условия размещения",
-            "Стоимость",
-            "Способ автоматизации",
-            "Ограничения автоматизации",
-            "Замена",
-            "Фактический статус",
-            "ID подтверждения",
-            "Ссылка / Подтверждение",
-            "Заполненные поля",
+            "Майданчик (без Idealista та Fotocasa)",
+            "Країна",
+            "Тип майданчика",
+            "Посилання на подачу оголошення",
+            "Умови розміщення",
+            "Вартість",
+            "Спосіб автоматизації",
+            "Обмеження автоматизації",
+            "Заміна",
+            "Фактичний статус",
+            "ID підтвердження",
+            "Посилання / Підтвердження",
+            "Заповнені поля",
         ]
     ]
     for i, p in enumerate(portals, start=1):
@@ -132,30 +129,28 @@ def build_master_xlsx(
                 p.get("cost", ""),
                 p.get("method", ""),
                 p.get("limitation", ""),
-                p.get("replacement_name") or "Не требуется",
-                status_ru.get(pub.get("status", ""), "Ожидает запуска"),
+                p.get("replacement_name") or "Не потрібна",
+                status_uk.get(pub.get("status", ""), "Очікує запуску"),
                 pub.get("confirmation_id") or "—",
                 f"{pub.get('listing_url', '')} | {pub.get('note', '')}".strip(" |"),
                 ", ".join(pub.get("filled_fields") or []),
             ]
         )
 
-    # Sheet 4: Социальные сети
     soc_rows: list[list[Any]] = [
-        ["#", "Ролик / Конкурент / Публикация", "Платформы / Ссылки", "Статус", "Дата публикации", "Показатели / Статистика", "Связь с анализом конкурентов / Заметка"]
+        ["#", "Ролик / Конкурент / Публікація", "Платформи / Посилання", "Статус", "Дата публікації", "Показники / Статистика", "Зв'язок з аналізом конкурентів / Примітка"]
     ]
     for i, item in enumerate(soc_items, start=1):
         soc_rows.append([i, item["title"], item["contact_or_url"], item["status"], item["action_dt"], item["response_or_metrics"], item["reason_or_note"]])
 
-    # Sheet 5: Промежуточные отчёты
     rep_rows: list[list[Any]] = [
-        ["#", "Дата и время", "Этап отчёта", "Что сделано за период", "Полученный результат", "Задачи в работе", "Ссылка на таблицу"],
+        ["#", "Дата і час", "Етап звіту", "Що зроблено за період", "Отриманий результат", "Задачі в роботі", "Посилання на таблицю"],
         [
-            "Объект",
+            "Об'єкт",
             time.strftime("%Y-%m-%d %H:%M"),
             str(listing.get("name", "")),
             f"{listing.get('city', '')}, {listing.get('country', '')} | {listing.get('price', 0)} {listing.get('currency', 'EUR')}",
-            f"Ключ: {listing.get('fingerprint', '')} | Площадок: {len(portals)}",
+            f"Ключ: {listing.get('fingerprint', '')} | Майданчиків: {len(portals)}",
             f"Фото: {len(listing.get('photos') or [])}",
             "",
         ],
@@ -164,9 +159,8 @@ def build_master_xlsx(
         dt = time.strftime("%Y-%m-%d %H:%M", time.localtime(rep["created_ts"])) if rep.get("created_ts") else "—"
         rep_rows.append([i, dt, rep["report_label"], rep["done_summary"], rep["result_summary"], rep["in_progress"], rep.get("sheet_url", "")])
 
-    # Sheet 6: Состояние аккаунтов
     acc_rows: list[list[Any]] = [
-        ["#", "Площадка / Платформа", "Аккаунт / Идентификатор", "Способ подключения", "Статус аккаунта", "Уведомления / Ограничения показов", "Дата последней проверки"]
+        ["#", "Майданчик / Платформа", "Акаунт / Ідентифікатор", "Спосіб підключення", "Статус акаунта", "Сповіщення / Обмеження показів", "Дата останньої перевірки"]
     ]
     for i, acc in enumerate(accounts, start=1):
         dt = time.strftime("%Y-%m-%d %H:%M", time.localtime(acc["last_checked_ts"])) if acc.get("last_checked_ts") else "—"
@@ -176,7 +170,7 @@ def build_master_xlsx(
                 acc["platform_name"],
                 acc.get("login_identifier", ""),
                 acc.get("auth_type", ""),
-                health_ru.get(acc.get("health_status", ""), acc.get("health_status", "")),
+                health_uk.get(acc.get("health_status", ""), acc.get("health_status", "")),
                 acc.get("restrictions_note", ""),
                 dt,
             ]
@@ -185,10 +179,10 @@ def build_master_xlsx(
     sheets = [
         ("WhatsApp", wa_rows, [6, 28, 24, 22, 18, 24, 34]),
         ("Facebook", fb_rows, [6, 30, 34, 20, 18, 24, 34]),
-        ("Сайты недвижимости", re_rows, [5, 24, 18, 20, 34, 34, 20, 18, 30, 20, 22, 18, 34, 28]),
-        ("Социальные сети", soc_rows, [6, 34, 34, 18, 18, 26, 36]),
-        ("Промежуточные отчёты", rep_rows, [6, 18, 26, 42, 36, 36, 26]),
-        ("Состояние аккаунтов", acc_rows, [6, 24, 24, 20, 28, 40, 20]),
+        ("Сайти нерухомості", re_rows, [5, 24, 18, 20, 34, 34, 20, 18, 30, 20, 22, 18, 34, 28]),
+        ("Соціальні мережі", soc_rows, [6, 34, 34, 18, 18, 26, 36]),
+        ("Проміжні звіти", rep_rows, [6, 18, 26, 42, 36, 36, 26]),
+        ("Стан акаунтів", acc_rows, [6, 24, 24, 20, 28, 40, 20]),
     ]
 
     styles_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

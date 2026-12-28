@@ -102,7 +102,7 @@ def _check_exclusions(name: str, url: str) -> None:
         if b and b in hay:
             raise HTTPException(
                 status_code=400,
-                detail=f"Площадка «{b}» заблокирована списком исключений (Idealista и Fotocasa запрещены по ТЗ).",
+                detail=f"Майданчик «{b}» заблоковано списком винятків (Idealista та Fotocasa заборонені).",
             )
 
 
@@ -185,7 +185,7 @@ def api_save_listing(payload: dict[str, Any]):
     payload["id"] = _safe_id(str(payload.get("id") or ""), prefix="item")
     saved = save_listing(payload)
     save_run_state(active_listing_id=saved["id"])
-    add_run_log("Карточка", f"Сохранена карточка «{saved['name']}» ({saved['price']} {saved['currency']})", listing_id=saved["id"])
+    add_run_log("Картка", f"Збережено картку «{saved['name']}» ({saved['price']} {saved['currency']})", listing_id=saved["id"])
     return {"ok": True, "listing": saved}
 
 
@@ -194,7 +194,7 @@ def api_random_spain_listing():
     item = create_random_spanish_apartment()
     saved = save_listing(item)
     save_run_state(active_listing_id=saved["id"])
-    add_run_log("Content Studio", f"Сгенерирована демо-квартира в Испании «{saved['name']}» с 3 фото и 5 языками", listing_id=saved["id"])
+    add_run_log("Content Studio", f"Згенеровано демо-квартиру в Іспанії «{saved['name']}» з 3 фото та 5 мовами", listing_id=saved["id"])
     return {"ok": True, "listing": saved}
 
 
@@ -202,14 +202,14 @@ def api_random_spain_listing():
 def api_marketing_kit(listing_id: str):
     listing = get_listing(listing_id)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка не найдена")
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
     return {"ok": True, "kit": generate_marketing_kit(listing)}
 
 
 @app.delete("/api/listings/{listing_id}")
 def api_delete_listing(listing_id: str):
     if len(list_listings()) <= 1:
-        raise HTTPException(status_code=400, detail="Нельзя удалить последнюю карточку.")
+        raise HTTPException(status_code=400, detail="Неможливо видалити останню картку.")
     delete_listing(listing_id)
     return {"ok": True}
 
@@ -218,7 +218,7 @@ def api_delete_listing(listing_id: str):
 async def api_upload_photos(listing_id: str, files: list[UploadFile] = File(...)):
     listing = get_listing(listing_id)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка не найдена")
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
     photos = list(listing.get("photos") or [])
     added = 0
     for f in files:
@@ -229,7 +229,7 @@ async def api_upload_photos(listing_id: str, files: list[UploadFile] = File(...)
         stored_name = f"{_safe_id(listing_id)}_{int(time.time() * 1000)}_{added}_{safe_name}"
         dest = (UPLOADS_DIR / stored_name).resolve()
         if not dest.is_relative_to(UPLOADS_DIR.resolve()):
-            raise HTTPException(status_code=400, detail="Некорректное имя файла")
+            raise HTTPException(status_code=400, detail="Некоректна назва файлу")
         dest.write_bytes(content)
         photos.append(
             {
@@ -243,7 +243,7 @@ async def api_upload_photos(listing_id: str, files: list[UploadFile] = File(...)
         added += 1
     listing["photos"] = photos
     saved = save_listing(listing)
-    add_run_log("Фото", f"Загружено {added} фото на диск для «{saved['name']}»", listing_id=listing_id)
+    add_run_log("Фото", f"Завантажено {added} фото на сервер для «{saved['name']}»", listing_id=listing_id)
     return {"ok": True, "added": added, "listing": saved}
 
 
@@ -251,7 +251,7 @@ async def api_upload_photos(listing_id: str, files: list[UploadFile] = File(...)
 def api_delete_photo(listing_id: str, filename: str):
     listing = get_listing(listing_id)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка не найдена")
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
     listing["photos"] = [p for p in (listing.get("photos") or []) if p.get("filename") != filename]
     fp = UPLOADS_DIR / Path(filename).name
     if fp.is_file():
@@ -267,11 +267,11 @@ def api_delete_photo(listing_id: str, filename: str):
 def api_translate_listing(listing_id: str):
     listing = get_listing(listing_id)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка не найдена")
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
     api_key = get_settings().get("gemini_api_key", "")
     listing["texts"] = generate_rich_multilingual_texts(listing, api_key=api_key)
     saved = save_listing(listing)
-    add_run_log("AI Content Studio", f"Созданы продающие тексты на 5 языках (ES/EN/DE/FR/RU) для «{saved['name']}»", listing_id=listing_id)
+    add_run_log("AI Content Studio", f"Згенеровано продаючі тексти на 5 мовах (UK/ES/EN/DE/FR) для «{saved['name']}»", listing_id=listing_id)
     return {"ok": True, "listing": saved}
 
 
@@ -288,12 +288,12 @@ def api_save_account(payload: dict[str, Any]):
         try:
             parsed = json.loads(cookies_in)
             if not isinstance(parsed, list):
-                raise ValueError("Cookies JSON должен быть массивом [...]")
+                raise ValueError("Cookies JSON має бути масивом [...]")
             payload["cookies"] = parsed
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Некорректный Cookies JSON: {exc}")
+            raise HTTPException(status_code=400, detail=f"Некоректний Cookies JSON: {exc}")
     acc = upsert_account(payload)
-    add_run_log("Аккаунты", f"Сохранено подключение «{acc['platform_name']}» ({acc['auth_type']}, статус: {acc['health_status']})")
+    add_run_log("Акаунти", f"Збережено підключення «{acc['platform_name']}» ({acc['auth_type']}, статус: {acc['health_status']})")
     return {"ok": True, "account": acc}
 
 
@@ -315,7 +315,7 @@ class ReportIn(BaseModel):
 @app.post("/api/reports")
 def api_add_report(body: ReportIn):
     rep = add_interim_report(body.report_label, body.done_summary, body.result_summary, body.in_progress, body.sheet_url)
-    add_run_log("Отчёты", f"Сохранён промежуточный отчёт: {body.report_label}")
+    add_run_log("Звіти", f"Збережено проміжний звіт: {body.report_label}")
     return {"ok": True, "report": rep}
 
 
@@ -338,7 +338,7 @@ class ChannelItemIn(BaseModel):
 @app.post("/api/channels")
 def api_add_channel_item(body: ChannelItemIn):
     if body.channel not in ("whatsapp", "facebook", "socials"):
-        raise HTTPException(status_code=400, detail="Канал должен быть whatsapp, facebook или socials")
+        raise HTTPException(status_code=400, detail="Канал має бути whatsapp, facebook або socials")
     item = add_channel_item(
         channel=body.channel,
         title=body.title,
@@ -363,15 +363,15 @@ def api_add_portal(payload: dict[str, Any]):
     name = str(payload.get("name") or "").strip()
     url = str(payload.get("submit_url") or "").strip()
     if not name or not url:
-        raise HTTPException(status_code=400, detail="Укажите название площадки и URL подачи")
+        raise HTTPException(status_code=400, detail="Вкажіть назву майданчика та URL подачі")
     if not re.match(r"^https?://", url, re.IGNORECASE):
-        raise HTTPException(status_code=400, detail="URL подачи должен начинаться с http:// или https://")
+        raise HTTPException(status_code=400, detail="URL подачі має починатися з http:// або https://")
     _check_exclusions(name, url)
     raw_pid = str(payload.get("id") or "").strip()
     pid = _safe_id(raw_pid, prefix="custom") if raw_pid else ("custom-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:20] + "-" + str(int(time.time()) % 10000))
     payload["id"] = pid
     saved = upsert_portal(payload)
-    add_run_log("Реестр", f"Подключена площадка «{saved['name']}» ({saved['country']} · {saved['method']})")
+    add_run_log("Реєстр", f"Підключено майданчик «{saved['name']}» ({saved['country']} · {saved['method']})")
     return {"ok": True, "portal": saved}
 
 
@@ -385,12 +385,12 @@ def api_delete_portal(portal_id: str):
 def api_replace_portal(portal_id: str):
     portal = get_portal(portal_id)
     if not portal:
-        raise HTTPException(status_code=404, detail="Площадка не найдена")
+        raise HTTPException(status_code=404, detail="Майданчик не знайдено")
     rep_id = portal.get("replacement_id")
     if not rep_id or rep_id not in REPLACEMENT_PORTALS:
-        raise HTTPException(status_code=400, detail="Для этой площадки замена не задана")
+        raise HTTPException(status_code=400, detail="Для цього майданчика заміна не задана")
     new_p = replace_portal_in_db(portal_id, REPLACEMENT_PORTALS[rep_id])
-    add_run_log("Замена", f"{portal['name']} → заменена на {new_p['name']}")
+    add_run_log("Заміна", f"{portal['name']} → замінено на {new_p['name']}")
     return {"ok": True, "portal": new_p}
 
 
@@ -426,7 +426,7 @@ async def api_discovery(body: DiscoveryIn):
         probe_live=body.probe_live,
         api_key=api_key,
     )
-    add_run_log("Discovery", f"Поиск площадок «{body.query}» ({body.countries}): найдено {len(candidates)} кандидатов")
+    add_run_log("Discovery", f"Пошук майданчиків «{body.query}» ({body.countries}): знайдено {len(candidates)} кандидатів")
     return {"ok": True, "candidates": candidates}
 
 
@@ -443,16 +443,16 @@ class RunStartIn(BaseModel):
 @app.post("/api/runs/start")
 async def api_run_start(body: RunStartIn, request: Request, background_tasks: BackgroundTasks):
     if agent_runner.running:
-        raise HTTPException(status_code=409, detail="Агент уже выполняет задачу. Дождитесь завершения или нажмите «Остановить».")
+        raise HTTPException(status_code=409, detail="Агент уже виконує завдання. Дочекайтесь завершення або натисніть «Зупинити».")
 
     listing = get_listing(body.listing_id)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка объявления не найдена")
+        raise HTTPException(status_code=404, detail="Картку оголошення не знайдено")
 
     all_portals = list_portals()
     target_portals = [p for p in all_portals if p["id"] in set(body.portal_ids)] if body.portal_ids else [p for p in all_portals if p.get("enabled", True)]
     if not target_portals:
-        raise HTTPException(status_code=400, detail="Не выбрано ни одной площадки")
+        raise HTTPException(status_code=400, detail="Не обрано жодного майданчика")
 
     base_url = str(request.base_url).rstrip("/")
 
@@ -496,7 +496,7 @@ def api_run_stop():
 def api_resolve_owner(listing_id: str = Query(...)):
     listing = get_listing(listing_id)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка не найдена")
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
     pubs = get_publications_for_listing(listing_id)
     count = 0
     for pid, pub in pubs.items():
@@ -511,12 +511,12 @@ def api_resolve_owner(listing_id: str = Query(...)):
                 status="moderation",
                 confirmation_id=cid_clean,
                 listing_url=pub.get("listing_url", ""),
-                note="Подтверждено владельцем (оплата / вход / SMS) → отправлено на модерацию.",
+                note="Підтверджено власником (оплата / вхід / SMS) → надіслано на модерацію.",
                 filled_fields=pub.get("filled_fields") or [],
                 screenshot_path=pub.get("screenshot_path", ""),
                 ai_summary=pub.get("ai_summary", ""),
             )
-            add_run_log(pub["portal_name"], "Действие владельца подтверждено → статус «На модерации»", listing_id=listing_id)
+            add_run_log(pub["portal_name"], "Дію власника підтверджено → статус «На модерації»", listing_id=listing_id)
             count += 1
     return {"ok": True, "confirmed": count}
 
@@ -524,9 +524,9 @@ def api_resolve_owner(listing_id: str = Query(...)):
 @app.post("/api/runs/reset")
 def api_reset_runs(listing_id: str = Query(...)):
     if agent_runner.running:
-        raise HTTPException(status_code=409, detail="Нельзя сбрасывать статусы во время выполнения агента. Сначала нажмите «Остановить».")
+        raise HTTPException(status_code=409, detail="Не можна скидати статуси під час роботи агента. Спочатку натисніть «Зупинити».")
     reset_publications_for_listing(listing_id)
-    save_run_state(processed=0, total=0, last_step=-1, last_step_text="Статусы сброшены", last_portal="", last_screenshot_url="", last_ai_summary="", last_filled_fields=[])
+    save_run_state(processed=0, total=0, last_step=-1, last_step_text="Статуси скинуто", last_portal="", last_screenshot_url="", last_ai_summary="", last_filled_fields=[])
     agent_runner.processed = 0
     agent_runner.total = 0
     agent_runner.current_step = -1
@@ -534,7 +534,7 @@ def api_reset_runs(listing_id: str = Query(...)):
     agent_runner.last_screenshot_url = ""
     agent_runner.last_ai_summary = ""
     agent_runner.last_filled_fields = []
-    add_run_log("VerdeList AI", "Статусы публикаций по объекту сброшены", listing_id=listing_id)
+    add_run_log("VerdeList AI", "Статуси публікацій по об'єкту скинуто", listing_id=listing_id)
     return {"ok": True}
 
 
@@ -548,18 +548,18 @@ async def api_cdp_status():
 @app.post("/api/cdp/launch")
 def api_cdp_launch(start_url: str = Query(default="https://www.pisos.com/publicar-anuncio/")):
     if IS_RENDER:
-        msg = "Сервер запущен в облаке (Render): Playwright Chromium работает автономно на сервере без локального окна Chrome."
+        msg = "Сервер запущено у хмарі: Playwright Chromium працює автономно на сервері без локального вікна Chrome."
         add_run_log("Браузер", msg, level="info")
         return {"ok": True, "cloud": True, "message": msg}
     cdp_url = get_settings().get("cdp_url", "http://127.0.0.1:9222")
     port = urlparse(cdp_url).port or 9222
     res = launch_chrome_cdp(port=port, start_url=start_url)
     if not res.get("ok"):
-        err_txt = res.get("error") or "Не удалось запустить Chrome CDP"
+        err_txt = res.get("error") or "Не вдалося запустити Chrome CDP"
         add_error_log(listing_id="", portal_id="chrome_cdp", portal_name="Chrome CDP", error_code="CDP_LAUNCH_FAILED", message=err_txt)
         add_run_log("Chrome CDP", err_txt, level="error")
     else:
-        add_run_log("Chrome CDP", res.get("message") or "Chrome запущен")
+        add_run_log("Chrome CDP", res.get("message") or "Chrome запущено")
     return res
 
 
@@ -587,8 +587,8 @@ def api_backup_import(snap: dict[str, Any]):
     try:
         counts = import_full_snapshot(snap)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Ошибка формата бэкапа: {exc}")
-    add_run_log("Бэкап", f"Восстановлено из снимка: {counts}")
+        raise HTTPException(status_code=400, detail=f"Помилка формату бекапу: {exc}")
+    add_run_log("Бекап", f"Відновлено зі знімка: {counts}")
     return {"ok": True, "restored": counts}
 
 
@@ -622,7 +622,7 @@ def api_export_master_xlsx(listing_id: str = Query(default="")):
     listings = list_listings()
     listing = get_listing(listing_id) if listing_id else (listings[0] if listings else None)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка не найдена")
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
     xlsx_bytes = build_master_xlsx(
         listing=listing,
         portals=list_portals(),
@@ -642,7 +642,7 @@ def api_export_master_xlsx(listing_id: str = Query(default="")):
 def api_export_kyero(listing_id: str = Query(...)):
     listing = get_listing(listing_id)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка не найдена")
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
     return Response(
         content=generate_kyero_xml(listing),
         media_type="application/xml",
@@ -654,7 +654,7 @@ def api_export_kyero(listing_id: str = Query(...)):
 def api_export_openimmo(listing_id: str = Query(...)):
     listing = get_listing(listing_id)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка не найдена")
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
     return Response(
         content=generate_openimmo_xml(listing),
         media_type="application/xml",
@@ -666,7 +666,7 @@ def api_export_openimmo(listing_id: str = Query(...)):
 def api_export_csv(listing_id: str = Query(...)):
     listing = get_listing(listing_id)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка не найдена")
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
     csv_text = generate_csv_report(listing, list_portals(), get_publications_for_listing(listing_id))
     return Response(
         content=csv_text.encode("utf-8"),
@@ -679,7 +679,7 @@ def api_export_csv(listing_id: str = Query(...)):
 def api_export_json(listing_id: str = Query(...)):
     listing = get_listing(listing_id)
     if not listing:
-        raise HTTPException(status_code=404, detail="Карточка не найдена")
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
     report = {
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "excluded_portals": list(EXCLUDED_DEFAULT),
@@ -702,7 +702,7 @@ def api_export_playwright(portal_id: str, listing_id: str = Query(...)):
     listing = get_listing(listing_id)
     portal = get_portal(portal_id)
     if not listing or not portal:
-        raise HTTPException(status_code=404, detail="Объект или площадка не найдены")
+        raise HTTPException(status_code=404, detail="Об'єкт або майданчик не знайдено")
     return Response(
         content=generate_playwright_script(listing, portal),
         media_type="text/x-python; charset=utf-8",

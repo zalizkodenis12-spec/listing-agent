@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="uk">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>VerdeList AI — Универсальный AI-агент размещения объявлений</title>
+  <title>VerdeList AI — Універсальний AI-агент розміщення оголошень</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -15,7 +15,7 @@
         <div class="brand-mark">V</div>
         <div>
           <div class="brand-title">VerdeList AI</div>
-          <div class="brand-sub">v3.0 · Универсальный агент</div>
+          <div class="brand-sub">Універсальний агент · ЄС і світ</div>
         </div>
       </div>
 
@@ -30,35 +30,35 @@
         <button class="nav-item" data-page="card" onclick="switchPage('card')">
           <span class="nav-item-left">
             <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-            Карточка и контент
+            Картка і контент
           </span>
         </button>
 
         <button class="nav-item" data-page="portals" onclick="switchPage('portals')">
           <span class="nav-item-left">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/></svg>
-            Площадки и поиск
+            Майданчики і пошук
           </span>
         </button>
 
         <button class="nav-item" data-page="reports" onclick="switchPage('reports')">
           <span class="nav-item-left">
             <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
-            Аккаунты и отчёты
+            Акаунти і звіти
           </span>
         </button>
 
         <button class="nav-item" data-page="errors" onclick="switchPage('errors')">
           <span class="nav-item-left">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            Ошибки и логи
+            Помилки і логи
           </span>
         </button>
 
         <button class="nav-item" data-page="adapters" onclick="switchPage('adapters')">
           <span class="nav-item-left">
             <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-            Адаптеры и XML
+            Адаптери і XML
           </span>
         </button>
 
@@ -74,10 +74,10 @@
       <div class="sidebar-cdp-card">
         <div class="cdp-title">
           <span id="cdpCardTitle">Браузер Playwright</span>
-          <span id="cdpBadge" class="tag dashed">Проверка...</span>
+          <span id="cdpBadge" class="tag dashed">Перевірка...</span>
         </div>
-        <div id="cdpHint" class="muted">Единое окно браузера для работы агента.</div>
-        <button id="cdpLaunchBtn" class="btn btn-sm btn-block" onclick="launchChromeCDP()">Открыть окно Chrome</button>
+        <div id="cdpHint" class="muted">Єдине вікно браузера для роботи агента.</div>
+        <button id="cdpLaunchBtn" class="btn btn-sm btn-block" onclick="launchChromeCDP()">Відкрити вікно Chrome</button>
       </div>
     </aside>
 
@@ -92,13 +92,13 @@
           </div>
           <div class="topbar-select-wrap">
             <select id="listingSelect" onchange="selectListing(this.value)"></select>
-            <button class="btn btn-ghost btn-sm" onclick="createRandomSpainDemo()" title="Сгенерировать готовую квартиру в Испании с 3 фото">+ Демо-квартира</button>
+            <button class="btn btn-ghost btn-sm" onclick="createRandomSpainDemo()" title="Згенерувати готову квартиру в Іспанії з 3 фото">+ Демо-квартира</button>
           </div>
-          <span id="liveStatusPill" class="pill hidden"><span class="dot pulse"></span> Работает</span>
+          <span id="liveStatusPill" class="pill hidden"><span class="dot pulse"></span> Працює</span>
         </div>
 
         <div class="topbar-actions">
-          <button id="heroRunBtn" class="btn btn-hero" onclick="startOrStopAgent()">Запустить агента</button>
+          <button id="heroRunBtn" class="btn btn-hero" onclick="startOrStopAgent()">Запустити агента</button>
         </div>
       </header>
 
@@ -107,60 +107,60 @@
         <section id="page-dashboard" class="page-view" style="display:flex;flex-direction:column;gap:16px;">
           <div class="stats-grid">
             <div class="stat-card">
-              <div class="stat-label">Площадок в реестре</div>
+              <div class="stat-label">Майданчиків у реєстрі</div>
               <div id="stTotal" class="stat-val">30</div>
-              <div class="stat-sub">Без Idealista и Fotocasa</div>
+              <div class="stat-sub">Без Idealista та Fotocasa</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">Опубликовано</div>
+              <div class="stat-label">Опубліковано</div>
               <div id="stPublished" class="stat-val">0</div>
               <div class="stat-sub">Playwright / XML / API</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">На модерации</div>
+              <div class="stat-label">На модерації</div>
               <div id="stModeration" class="stat-val">0</div>
-              <div class="stat-sub">Подтверждено площадкой</div>
+              <div class="stat-sub">Підтверджено майданчиком</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">Действие / Ошибки</div>
+              <div class="stat-label">Дія / Помилки</div>
               <div id="stIssues" class="stat-val">0</div>
-              <div id="stIssuesSub" class="stat-sub">Владелец: 0 • Ошибки: 0</div>
+              <div id="stIssuesSub" class="stat-sub">Власник: 0 • Помилки: 0</div>
             </div>
           </div>
 
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Живой цикл Playwright + AI-анализ</h2>
-                <p id="liveStepText" class="card-sub">Состояние, прогресс и последний скриншот сохраняются в базе даже после перезагрузки страницы.</p>
+                <h2>Живий цикл Playwright + AI-аналіз</h2>
+                <p id="liveStepText" class="card-sub">Стан, прогрес та останній скріншот зберігаються в базі навіть після перезавантаження сторінки.</p>
               </div>
               <div class="action-bar">
-                <select id="runTargetMode" style="width: 245px;" onchange="saveUiPref('vl_run_mode', this.value)">
-                  <option value="sandbox">Режим: Живой Playwright (30 форм-песочница)</option>
-                  <option value="live">Режим: Реальные URL (Chrome CDP / XML)</option>
+                <select id="runTargetMode" style="width: 255px;" onchange="saveUiPref('vl_run_mode', this.value)">
+                  <option value="sandbox">Режим: Живий Playwright (30 тестових форм)</option>
+                  <option value="live">Режим: Реальні URL (Chrome CDP / XML)</option>
                 </select>
-                <button class="btn btn-ghost btn-sm" onclick="runDeduplication()">↻ Дедупликация</button>
-                <button class="btn btn-ghost btn-sm" onclick="resolveOwnerActions()">✓ Подтвердить действия</button>
-                <button class="btn btn-ghost btn-sm" onclick="replaceAllRestricted()">⇄ Заменить проблемные</button>
-                <button class="btn btn-ghost btn-sm" onclick="resetStatuses()">↺ Сброс</button>
+                <button class="btn btn-ghost btn-sm" onclick="runDeduplication()">Дедуплікація</button>
+                <button class="btn btn-ghost btn-sm" onclick="resolveOwnerActions()">Підтвердити дії</button>
+                <button class="btn btn-ghost btn-sm" onclick="replaceAllRestricted()">Замінити проблемні</button>
+                <button class="btn btn-ghost btn-sm" onclick="resetStatuses()">Скинути</button>
               </div>
             </div>
 
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span id="progressText" class="muted">Прогресс: 0 / 30</span>
-              <span id="currentPortalText" class="pill outline">Ожидание запуска</span>
+              <span id="progressText" class="muted">Прогрес: 0 / 30</span>
+              <span id="currentPortalText" class="pill outline">Очікування запуску</span>
             </div>
             <div class="progress-track">
               <div id="progressFill" class="progress-fill" style="width: 0%;"></div>
             </div>
 
             <div class="steps-grid" id="pipelineSteps">
-              <div class="step-card" data-step="0"><div class="s-num">ШАГ 1</div><div class="s-name">Дедупликация</div></div>
-              <div class="step-card" data-step="1"><div class="s-num">ШАГ 2</div><div class="s-name">Бюджет и аккаунт</div></div>
-              <div class="step-card" data-step="2"><div class="s-num">ШАГ 3</div><div class="s-name">DOM / AI-анализ</div></div>
-              <div class="step-card" data-step="3"><div class="s-num">ШАГ 4</div><div class="s-name">Поля и фото</div></div>
-              <div class="step-card" data-step="4"><div class="s-num">ШАГ 5</div><div class="s-name">Отправка / XML</div></div>
-              <div class="step-card" data-step="5"><div class="s-num">ШАГ 6</div><div class="s-name">Скриншот и лог</div></div>
+              <div class="step-card" data-step="0"><div class="s-num">КРОК 1</div><div class="s-name">Дедуплікація</div></div>
+              <div class="step-card" data-step="1"><div class="s-num">КРОК 2</div><div class="s-name">Бюджет і акаунт</div></div>
+              <div class="step-card" data-step="2"><div class="s-num">КРОК 3</div><div class="s-name">DOM / AI-аналіз</div></div>
+              <div class="step-card" data-step="3"><div class="s-num">КРОК 4</div><div class="s-name">Поля та фото</div></div>
+              <div class="step-card" data-step="4"><div class="s-num">КРОК 5</div><div class="s-name">Відправка / XML</div></div>
+              <div class="step-card" data-step="5"><div class="s-num">КРОК 6</div><div class="s-name">Скріншот і лог</div></div>
             </div>
           </div>
 
@@ -168,13 +168,13 @@
             <div class="card">
               <div class="card-head">
                 <div>
-                  <h3>Последний живой скриншот Playwright</h3>
-                  <p class="card-sub">Сохраняется в SQLite и не пропадает при обновлении F5</p>
+                  <h3>Останній живий скріншот Playwright</h3>
+                  <p class="card-sub">Зберігається в базі даних і не зникає після оновлення сторінки</p>
                 </div>
-                <span id="filledCountTag" class="tag">0 полей</span>
+                <span id="filledCountTag" class="tag">0 полів</span>
               </div>
               <div id="liveScreenshotBox" class="screenshot-box">
-                <div class="muted">После запуска агента здесь появится реальный скриншот из Playwright.</div>
+                <div class="muted">Після запуску агента тут з'явиться реальний скріншот із Playwright.</div>
               </div>
               <div id="aiThoughtBox" class="ai-thought-box hidden"></div>
             </div>
@@ -182,14 +182,14 @@
             <div class="card">
               <div class="card-head">
                 <div>
-                  <h3>Живой журнал событий</h3>
-                  <p class="card-sub">Все действия, дедупликация, сессии аккаунтов и ответы</p>
+                  <h3>Живий журнал подій</h3>
+                  <p class="card-sub">Усі дії, дедуплікація, сесії акаунтів та відповіді</p>
                 </div>
-                <button class="btn btn-ghost btn-sm" onclick="switchPage('errors')">Все ошибки →</button>
+                <button class="btn btn-ghost btn-sm" onclick="switchPage('errors')">Усі помилки</button>
               </div>
               <div class="table-wrap scroll-box">
                 <table>
-                  <thead><tr><th>Время</th><th>Площадка</th><th>Событие</th></tr></thead>
+                  <thead><tr><th>Час</th><th>Майданчик</th><th>Подія</th></tr></thead>
                   <tbody id="miniLogsBody"></tbody>
                 </table>
               </div>
@@ -199,14 +199,14 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h3>Итоги по реестру площадок</h3>
-                <p class="card-sub">Фактический статус, ID подтверждения, заполненные поля, скриншот и запуск по одной площадке</p>
+                <h3>Підсумки по реєстру майданчиків</h3>
+                <p class="card-sub">Фактичний статус, ID підтвердження, заповнені поля, скріншот і запуск по одному сайту</p>
               </div>
               <div class="action-bar">
-                <button class="btn btn-ghost btn-sm" onclick="retryErrorsOnly()">↻ Повторить ошибки</button>
-                <button class="btn btn-ghost btn-sm" onclick="exportCSV()">↓ CSV</button>
-                <button class="btn btn-ghost btn-sm" onclick="exportKyeroXML()">↓ Kyero XML</button>
-                <button class="btn btn-sm" onclick="exportMasterXlsx()">↓ Master Excel (.xlsx)</button>
+                <button class="btn btn-ghost btn-sm" onclick="retryErrorsOnly()">Повторити помилки</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportCSV()">CSV</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportKyeroXML()">Kyero XML</button>
+                <button class="btn btn-sm" onclick="exportMasterXlsx()">Excel (.xlsx)</button>
               </div>
             </div>
             <div class="table-wrap scroll-box">
@@ -214,12 +214,12 @@
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Площадка</th>
-                    <th>Страна</th>
-                    <th>Способ</th>
+                    <th>Майданчик</th>
+                    <th>Країна</th>
+                    <th>Спосіб</th>
                     <th>Статус</th>
-                    <th>Результат / Ссылка</th>
-                    <th>Действия</th>
+                    <th>Результат / Посилання</th>
+                    <th>Дії</th>
                   </tr>
                 </thead>
                 <tbody id="dashboardResultsBody"></tbody>
@@ -233,15 +233,15 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Карточка объявления и AI Content Studio</h2>
-                <p class="card-sub">Поля защищены от перезаписи во время редактирования. Можно создать рандомную демо-квартиру в Испании за 1 клик.</p>
+                <h2>Картка оголошення та AI Content Studio</h2>
+                <p class="card-sub">Поля захищені від перезапису під час редагування. Можна згенерувати демо-квартиру в Іспанії в 1 клік.</p>
               </div>
               <div class="action-bar">
-                <span id="dirtyBadge" class="tag white hidden">Не сохранено</span>
+                <span id="dirtyBadge" class="tag white hidden">Не збережено</span>
                 <span id="cardFingerprintTag" class="tag">Ключ: —</span>
-                <button class="btn btn-sm" onclick="createRandomSpainDemo()">✦ Случайная квартира (Испания + фото)</button>
-                <button class="btn btn-ghost btn-sm" onclick="createNewListing()">+ Пустая карточка</button>
-                <button class="btn btn-ghost btn-sm" onclick="deleteActiveListing()">Удалить</button>
+                <button class="btn btn-sm" onclick="createRandomSpainDemo()">Випадкова квартира (Іспанія + фото)</button>
+                <button class="btn btn-ghost btn-sm" onclick="createNewListing()">+ Порожня картка</button>
+                <button class="btn btn-ghost btn-sm" onclick="deleteActiveListing()">Видалити</button>
               </div>
             </div>
 
@@ -249,43 +249,43 @@
               <div>
                 <div class="grid-2" style="gap:10px;">
                   <div class="field">
-                    <label class="field-label">Тип объявления</label>
+                    <label class="field-label">Тип оголошення</label>
                     <select id="cItemType">
-                      <option value="real_estate">Недвижимость (Испания / ЕС)</option>
+                      <option value="real_estate">Нерухомість (Іспанія / ЄС)</option>
                       <option value="product">Товар / Маркетплейс</option>
-                      <option value="service">Услуга / Бизнес</option>
+                      <option value="service">Послуга / Бізнес</option>
                       <option value="auto">Авто / Транспорт</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label class="field-label">Состояние</label>
-                    <input id="cCondition" type="text" placeholder="Новый / Готова к заселению" />
+                    <label class="field-label">Стан</label>
+                    <input id="cCondition" type="text" placeholder="Новий / Готова до заселення" />
                   </div>
                 </div>
 
                 <div class="field">
-                  <label class="field-label">Название карточки</label>
+                  <label class="field-label">Назва картки</label>
                   <input id="cName" type="text" />
                 </div>
 
                 <div class="grid-2" style="gap:10px;">
-                  <div class="field"><label class="field-label">Цена</label><input id="cPrice" type="number" min="0" /></div>
+                  <div class="field"><label class="field-label">Ціна</label><input id="cPrice" type="number" min="0" /></div>
                   <div class="field"><label class="field-label">Валюта</label>
                     <select id="cCurrency"><option value="EUR">EUR (€)</option><option value="USD">USD ($)</option><option value="PLN">PLN (zł)</option><option value="UAH">UAH (₴)</option><option value="GBP">GBP (£)</option></select>
                   </div>
-                  <div class="field"><label class="field-label">Страна</label><input id="cCountry" type="text" /></div>
-                  <div class="field"><label class="field-label">Город</label><input id="cCity" type="text" /></div>
-                  <div class="field"><label class="field-label">Регион / Провинция</label><input id="cProvince" type="text" /></div>
-                  <div class="field"><label class="field-label">Почтовый индекс</label><input id="cPostal" type="text" /></div>
+                  <div class="field"><label class="field-label">Країна</label><input id="cCountry" type="text" /></div>
+                  <div class="field"><label class="field-label">Місто</label><input id="cCity" type="text" /></div>
+                  <div class="field"><label class="field-label">Регіон / Провінція</label><input id="cProvince" type="text" /></div>
+                  <div class="field"><label class="field-label">Поштовий індекс</label><input id="cPostal" type="text" /></div>
                 </div>
 
-                <div class="field"><label class="field-label">Район / Адрес</label><input id="cDistrict" type="text" /></div>
-                <div class="field"><label class="field-label">Подсказка категории для AI</label><input id="cCategoryHint" type="text" /></div>
+                <div class="field"><label class="field-label">Район / Адреса</label><input id="cDistrict" type="text" /></div>
+                <div class="field"><label class="field-label">Підказка категорії для AI</label><input id="cCategoryHint" type="text" /></div>
 
                 <div class="grid-2" style="gap:10px;">
-                  <div class="field"><label class="field-label">Контактное лицо</label><input id="cContactName" type="text" /></div>
-                  <div class="field"><label class="field-label">Тип продавца</label>
-                    <select id="cSellerType"><option value="private">Собственник / Частное лицо</option><option value="agency">Агентство / Магазин</option></select>
+                  <div class="field"><label class="field-label">Контактна особа</label><input id="cContactName" type="text" /></div>
+                  <div class="field"><label class="field-label">Тип продавця</label>
+                    <select id="cSellerType"><option value="private">Власник / Приватна особа</option><option value="agency">Агентство / Магазин</option></select>
                   </div>
                   <div class="field"><label class="field-label">Телефон / WhatsApp</label><input id="cPhone" type="text" /></div>
                   <div class="field"><label class="field-label">Email</label><input id="cEmail" type="email" /></div>
@@ -293,7 +293,7 @@
 
                 <div style="margin-top:8px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                    <label class="field-label" style="margin:0;">Характеристики (автоподстановка в форму любой площадки)</label>
+                    <label class="field-label" style="margin:0;">Характеристики (автопідстановка у форму будь-якого сайту)</label>
                     <button class="btn btn-ghost btn-sm" onclick="addSpecRow()">+ Характеристика</button>
                   </div>
                   <div id="specsContainer"></div>
@@ -304,14 +304,14 @@
                 <div class="card" style="padding:15px;">
                   <div class="card-head" style="margin-bottom:10px;">
                     <div>
-                      <h3>Фотографии (сохраняются на диске сервера)</h3>
-                      <p class="card-sub">Playwright загружает эти реальные файлы в поля площадок</p>
+                      <h3>Фотографії (зберігаються на сервері)</h3>
+                      <p class="card-sub">Playwright прикріплює ці реальні файли у поля майданчиків</p>
                     </div>
                     <span id="photoCountTag" class="tag">0 фото</span>
                   </div>
                   <div id="photoDropZone" class="photo-drop" onclick="document.getElementById('photoFileInput').click()">
-                    <div style="font-weight:700;color:var(--green-dark);">+ Загрузить фото (JPG / PNG / WebP)</div>
-                    <div class="muted">Нажмите или перетащите файлы сюда</div>
+                    <div style="font-weight:700;color:var(--green-dark);">+ Завантажити фото (JPG / PNG / WebP)</div>
+                    <div class="muted">Натисніть або перетягніть файли сюди</div>
                     <input id="photoFileInput" type="file" accept="image/*" multiple class="hidden" onchange="uploadPhotos(event)" />
                   </div>
                   <div id="photoGrid" class="photo-grid"></div>
@@ -320,36 +320,36 @@
                 <div class="card" style="padding:15px;">
                   <div class="card-head" style="margin-bottom:10px;">
                     <div>
-                      <h3>Продающий контент (5 языков)</h3>
-                      <p class="card-sub">Структурированные объявления с ценой/м², буллитами и призывом к действию</p>
+                      <h3>Продаючий контент (5 мов)</h3>
+                      <p class="card-sub">Живі структуровані оголошення без смайликів на 5 мов</p>
                     </div>
-                    <button class="btn btn-sm" onclick="aiTranslateListing()">✦ Сгенерировать 5 языков</button>
+                    <button class="btn btn-sm" onclick="aiTranslateListing()">Згенерувати 5 мов</button>
                   </div>
 
                   <div class="seg-bar" style="margin-bottom:12px;">
-                    <button class="seg-btn active" data-lang="es" onclick="switchCardLang('es')">ES</button>
+                    <button class="seg-btn active" data-lang="uk" onclick="switchCardLang('uk')">UK</button>
+                    <button class="seg-btn" data-lang="es" onclick="switchCardLang('es')">ES</button>
                     <button class="seg-btn" data-lang="en" onclick="switchCardLang('en')">EN</button>
                     <button class="seg-btn" data-lang="de" onclick="switchCardLang('de')">DE</button>
                     <button class="seg-btn" data-lang="fr" onclick="switchCardLang('fr')">FR</button>
-                    <button class="seg-btn" data-lang="ru" onclick="switchCardLang('ru')">RU</button>
                   </div>
 
-                  <div class="field"><label class="field-label">Заголовок (<span id="cardLangLbl">ES</span>)</label><input id="cTitleLang" type="text" oninput="syncCurrentLangDraft()" /></div>
-                  <div class="field"><label class="field-label">Описание (<span id="cardLangLbl2">ES</span>)</label><textarea id="cDescLang" rows="5" oninput="syncCurrentLangDraft()"></textarea></div>
+                  <div class="field"><label class="field-label">Заголовок (<span id="cardLangLbl">UK</span>)</label><input id="cTitleLang" type="text" oninput="syncCurrentLangDraft()" /></div>
+                  <div class="field"><label class="field-label">Опис (<span id="cardLangLbl2">UK</span>)</label><textarea id="cDescLang" rows="5" oninput="syncCurrentLangDraft()"></textarea></div>
 
                   <label class="check-box" style="margin-bottom:10px;">
                     <input id="cPaidApproved" type="checkbox" />
                     <span>
-                      <strong style="color:var(--green-dark);">Согласованы платные размещения</strong><br/>
-                      <span class="muted">Без галочки платные порталы получают статус «Действие владельца» без списаний.</span>
+                      <strong style="color:var(--green-dark);">Погоджено платні розміщення</strong><br/>
+                      <span class="muted">Без галочки платні портали отримують статус «Дія власника» без списань.</span>
                     </span>
                   </label>
 
                   <div class="grid-2" style="gap:10px;align-items:end;">
-                    <div class="field" style="margin:0;"><label class="field-label">Лимит бюджета (€)</label><input id="cPaidBudget" type="number" min="0" step="25" /></div>
+                    <div class="field" style="margin:0;"><label class="field-label">Ліміт бюджету (€)</label><input id="cPaidBudget" type="number" min="0" step="25" /></div>
                     <div class="action-bar" style="justify-content:flex-end;">
-                      <button class="btn btn-ghost" onclick="saveListingForm()">Сохранить</button>
-                      <button class="btn" onclick="saveAndLaunch()">Сохранить и запустить ▶</button>
+                      <button class="btn btn-ghost" onclick="saveListingForm()">Зберегти</button>
+                      <button class="btn" onclick="saveAndLaunch()">Зберегти і запустити</button>
                     </div>
                   </div>
                 </div>
@@ -357,14 +357,14 @@
             </div>
           </div>
 
-          <!-- Marketing Kit Card (WhatsApp, Facebook, 3 Video Scripts) -->
+          <!-- Marketing Kit Card -->
           <div class="card">
             <div class="card-head">
               <div>
-                <h3>AI Marketing Kit под текущую карточку (WhatsApp + Facebook + 3 ролика)</h3>
-                <p class="card-sub">Готовые материалы для всех 4 вкладок тестового задания — копируются в 1 клик</p>
+                <h3>Маркетингові тексти під картку (WhatsApp + Facebook + 3 ролики)</h3>
+                <p class="card-sub">Живі людські тексти без смайликів, готові до копіювання в 1 клік</p>
               </div>
-              <button class="btn btn-ghost btn-sm" onclick="loadMarketingKit()">↻ Обновить под карточку</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadMarketingKit()">Оновити під картку</button>
             </div>
             <div id="marketingKitBox" class="grid-2"></div>
           </div>
@@ -375,40 +375,40 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Площадки и контролируемый поиск маркетплейсов</h2>
-                <p class="card-sub">30 площадок Испании и Европы (без Idealista и Fotocasa) + поиск новых сайтов под любой товар и страну</p>
+                <h2>Майданчики та контрольований пошук маркетплейсів</h2>
+                <p class="card-sub">30 майданчиків Іспанії та Європи (без Idealista і Fotocasa) + пошук нових сайтів під будь-який товар і країну</p>
               </div>
               <div class="seg-bar">
-                <button class="seg-btn active" id="subTabRegBtn" onclick="switchPortalsSubTab('registry')">Реестр (<span id="regCountLbl">30</span>)</button>
-                <button class="seg-btn" id="subTabDiscBtn" onclick="switchPortalsSubTab('discovery')">AI Поиск площадок</button>
+                <button class="seg-btn active" id="subTabRegBtn" onclick="switchPortalsSubTab('registry')">Реєстр (<span id="regCountLbl">30</span>)</button>
+                <button class="seg-btn" id="subTabDiscBtn" onclick="switchPortalsSubTab('discovery')">AI Пошук майданчиків</button>
               </div>
             </div>
 
             <div id="sub-registry">
               <div class="filter-grid">
-                <input id="fSearch" type="text" placeholder="Поиск по названию, стране, URL..." oninput="renderPortalsTable()" />
+                <input id="fSearch" type="text" placeholder="Пошук за назвою, країною, URL..." oninput="renderPortalsTable()" />
                 <select id="fRegion" onchange="renderPortalsTable()">
-                  <option value="all">Все регионы</option>
-                  <option value="Испания">Испания</option>
-                  <option value="Европа">Европа</option>
-                  <option value="other">Другие страны</option>
+                  <option value="all">Усі регіони</option>
+                  <option value="Іспанія">Іспанія</option>
+                  <option value="Європа">Європа</option>
+                  <option value="other">Інші країни</option>
                 </select>
                 <select id="fCategory" onchange="renderPortalsTable()">
-                  <option value="all">Все типы</option>
-                  <option value="Портал недвижимости">Портал недвижимости</option>
-                  <option value="Инвестиционная">Инвестиционная</option>
-                  <option value="Сайт объявлений">Сайт объявлений</option>
-                  <option value="Маркетплейс товаров">Маркетплейс товаров</option>
-                  <option value="Маркетплейс / Объявления">Маркетплейс / Объявления</option>
+                  <option value="all">Усі типи</option>
+                  <option value="Портал нерухомості">Портал нерухомості</option>
+                  <option value="Інвестиційна">Інвестиційна</option>
+                  <option value="Сайт оголошень">Сайт оголошень</option>
+                  <option value="Маркетплейс товарів">Маркетплейс товарів</option>
+                  <option value="Маркетплейс / Оголошення">Маркетплейс / Оголошення</option>
                   <option value="Маркетплейс">Маркетплейс</option>
                 </select>
                 <select id="fStatus" onchange="renderPortalsTable()">
-                  <option value="all">Все статусы</option>
-                  <option value="published">Опубликовано</option>
-                  <option value="moderation">На модерации</option>
-                  <option value="owner_action">Действие владельца</option>
-                  <option value="error">Ошибка</option>
-                  <option value="pending">Ожидает</option>
+                  <option value="all">Усі статуси</option>
+                  <option value="published">Опубліковано</option>
+                  <option value="moderation">На модерації</option>
+                  <option value="owner_action">Дія власника</option>
+                  <option value="error">Помилка</option>
+                  <option value="pending">Очікує</option>
                 </select>
               </div>
 
@@ -417,12 +417,12 @@
                   <thead>
                     <tr>
                       <th style="width:32px;">#</th>
-                      <th>Площадка и URL</th>
-                      <th>Страна и условия</th>
-                      <th>Способ</th>
-                      <th>Ограничения / Замена</th>
+                      <th>Майданчик і URL</th>
+                      <th>Країна та умови</th>
+                      <th>Спосіб</th>
+                      <th>Обмеження / Заміна</th>
                       <th>Статус</th>
-                      <th>Действие</th>
+                      <th>Дія</th>
                     </tr>
                   </thead>
                   <tbody id="portalsTableBody"></tbody>
@@ -432,27 +432,27 @@
 
             <div id="sub-discovery" class="hidden">
               <div class="grid-2" style="margin-bottom:12px;">
-                <div class="field" style="margin:0;"><label class="field-label">Что размещаем? (любой товар, недвижимость, услуга)</label><input id="discQuery" type="text" value="NFC визитки и электроника" /></div>
-                <div class="field" style="margin:0;"><label class="field-label">Целевые страны</label><input id="discCountries" type="text" value="Украина, Польша, Германия, Европа" /></div>
+                <div class="field" style="margin:0;"><label class="field-label">Що розміщуємо? (будь-який товар, нерухомість, послуга)</label><input id="discQuery" type="text" value="NFC візитки та електроніка" /></div>
+                <div class="field" style="margin:0;"><label class="field-label">Цільові країни</label><input id="discCountries" type="text" value="Україна, Польща, Німеччина, Європа" /></div>
               </div>
               <div class="action-bar" style="justify-content:space-between;margin-bottom:14px;">
                 <div class="action-bar">
                   <input id="discExclusions" type="text" value="idealista,fotocasa" style="width:240px;" />
                   <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);cursor:pointer;">
                     <input id="discProbe" type="checkbox" style="width:16px;height:16px;accent-color:var(--green);" />
-                    Проверить доступность URL (HTTP)
+                    Перевірити доступність URL (HTTP)
                   </label>
                 </div>
-                <button class="btn" id="discRunBtn" onclick="runDiscovery()">Найти площадки</button>
+                <button class="btn" id="discRunBtn" onclick="runDiscovery()">Знайти майданчики</button>
               </div>
 
               <div class="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>Площадка</th><th>Страна / Тип</th><th>Условия и стоимость</th><th>Источник / Проверка</th><th>Добавить</th></tr>
+                    <tr><th>Майданчик</th><th>Країна / Тип</th><th>Умови та вартість</th><th>Джерело / Перевірка</th><th>Додати</th></tr>
                   </thead>
                   <tbody id="discoveryResultsBody">
-                    <tr><td colspan="5" class="muted">Введите нишу и страны, затем нажмите «Найти площадки».</td></tr>
+                    <tr><td colspan="5" class="muted">Введіть нішу та країни, потім натисніть «Знайти майданчики».</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -460,81 +460,79 @@
           </div>
         </section>
 
-        <!-- ==================== PAGE 4: ACCOUNTS VAULT & MASTER REPORTS ==================== -->
+        <!-- ==================== PAGE 4: ACCOUNTS VAULT & REPORTS ==================== -->
         <section id="page-reports" class="page-view hidden" style="display:flex;flex-direction:column;gap:16px;">
-          <!-- Block 1: Connect ANY Account + Account Health Monitor -->
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Менеджер любых аккаунтов и проверка здоровья (WhatsApp, FB, TikTok, IG, YouTube + Порталы)</h2>
-                <p class="card-sub">Подключайте любой аккаунт через Chrome CDP, импорт Cookies JSON или API-токен. При предупреждении/бане агент ставит автопаузу.</p>
+                <h2>Менеджер підключених акаунтів і моніторинг стану</h2>
+                <p class="card-sub">Підключайте будь-який реальний акаунт через Chrome CDP, Cookies JSON або API-токен. При попередженні чи бані агент автоматично ставить паузу.</p>
               </div>
-              <button class="btn btn-sm" onclick="exportMasterXlsx()">↓ Скачать Master Excel (.xlsx — 6 вкладок)</button>
+              <button class="btn btn-sm" onclick="exportMasterXlsx()">Завантажити Excel (.xlsx — 6 вкладок)</button>
             </div>
 
             <div class="grid-2" style="margin-bottom:14px;">
               <div class="card" style="padding:14px;background:var(--bg);">
-                <h3 style="margin-bottom:10px;">+ Подключить любой аккаунт / сессию</h3>
+                <h3 style="margin-bottom:10px;">+ Підключити акаунт / сесію</h3>
                 <div class="grid-2" style="gap:8px;">
-                  <div class="field"><label class="field-label">Название площадки / соцсети</label><input id="accName" placeholder="Pisos.com / OLX / Instagram..." /></div>
-                  <div class="field"><label class="field-label">Привязка к порталу (для Playwright)</label><select id="accPortalSelect"></select></div>
-                  <div class="field"><label class="field-label">Способ подключения</label>
+                  <div class="field"><label class="field-label">Назва майданчика / соцмережі</label><input id="accName" placeholder="Pisos.com / OLX / Instagram..." /></div>
+                  <div class="field"><label class="field-label">Прив'язка до порталу (для Playwright)</label><select id="accPortalSelect"></select></div>
+                  <div class="field"><label class="field-label">Спосіб підключення</label>
                     <select id="accAuthType">
-                      <option value="cookies_json">Импорт Cookies JSON (из любого браузера)</option>
-                      <option value="cdp_session">Сессия в открытом окне Chrome (CDP)</option>
+                      <option value="cookies_json">Імпорт Cookies JSON (з будь-якого браузера)</option>
+                      <option value="cdp_session">Сесія у відкритому вікні Chrome (CDP)</option>
                       <option value="api_token">API-ключ / XML-токен</option>
                       <option value="playwright_session">Playwright storage_state</option>
                     </select>
                   </div>
-                  <div class="field"><label class="field-label">Логин / @ник / телефон</label><input id="accIdent" placeholder="email@site.com или @handle" /></div>
-                  <div class="field"><label class="field-label">Статус аккаунта (ТЗ)</label>
+                  <div class="field"><label class="field-label">Логін / @нік / телефон</label><input id="accIdent" placeholder="email@site.com або @handle" /></div>
+                  <div class="field"><label class="field-label">Статус акаунта</label>
                     <select id="accHealth">
-                      <option value="active">Активен (без ограничений)</option>
-                      <option value="limited">Ограничение показов / рекомендаций</option>
-                      <option value="warning">Предупреждение (автопауза)</option>
-                      <option value="needs_login">Требуется вход</option>
-                      <option value="banned">Заблокирован (автопауза)</option>
+                      <option value="active">Активний (без обмежень)</option>
+                      <option value="limited">Обмеження показів / рекомендацій</option>
+                      <option value="warning">Попередження (автопауза)</option>
+                      <option value="needs_login">Потрібен вхід</option>
+                      <option value="banned">Заблокований (автопауза)</option>
                     </select>
                   </div>
-                  <div class="field"><label class="field-label">API-токен (если API)</label><input id="accToken" type="password" placeholder="Опционально" /></div>
+                  <div class="field"><label class="field-label">API-токен (якщо API)</label><input id="accToken" type="password" placeholder="Опціонально" /></div>
                 </div>
-                <div class="field"><label class="field-label">Cookies JSON (массив из расширения Cookie-Editor / браузера, опционально)</label><textarea id="accCookies" rows="3" placeholder='[{"name":"session_id","value":"...","domain":".pisos.com","path":"/"}]'></textarea></div>
-                <div class="field"><label class="field-label">Заметка о проверке / ограничениях</label><input id="accNote" value="Проверен, ограничений показов и блокировок нет" /></div>
-                <button class="btn btn-sm" onclick="saveAccount()">Сохранить подключение аккаунта</button>
+                <div class="field"><label class="field-label">Cookies JSON (масив із розширення Cookie-Editor, опціонально)</label><textarea id="accCookies" rows="3" placeholder='[{"name":"session_id","value":"...","domain":".pisos.com","path":"/"}]'></textarea></div>
+                <div class="field"><label class="field-label">Примітка перевірки / обмежень</label><input id="accNote" value="Перевірено, обмежень показів та блокувань немає" /></div>
+                <button class="btn btn-sm" onclick="saveAccount()">Зберегти підключення</button>
               </div>
 
               <div class="table-wrap scroll-box">
                 <table>
-                  <thead><tr><th>Аккаунт</th><th>Способ</th><th>Статус</th><th>Проверка</th><th></th></tr></thead>
+                  <thead><tr><th>Акаунт</th><th>Спосіб</th><th>Статус</th><th>Перевірка</th><th></th></tr></thead>
                   <tbody id="accountsTableBody"></tbody>
                 </table>
               </div>
             </div>
           </div>
 
-          <!-- Block 2: 2-Hour Interim Reports + 4-Tab Excel Channel Items -->
           <div class="grid-2">
             <div class="card">
               <div class="card-head">
                 <div>
-                  <h3>Промежуточные отчёты (каждые 2 часа)</h3>
-                  <p class="card-sub">Сохраняются в SQLite и автоматически попадают на вкладку «Промежуточные отчёты» в Excel</p>
+                  <h3>Проміжні звіти (кожні 2 години)</h3>
+                  <p class="card-sub">Зберігаються в базі та автоматично потрапляють у вкладку «Проміжні звіти» в Excel</p>
                 </div>
               </div>
-              <div class="field"><label class="field-label">Этап отчёта</label><input id="repLabel" placeholder="Отчёт +2 часа (14:00)" /></div>
-              <div class="field"><label class="field-label">Что сделано за 2 часа</label><textarea id="repDone" rows="2" placeholder="Запущено размещение по 30 площадкам, отправлены сообщения агентствам..."></textarea></div>
+              <div class="field"><label class="field-label">Етап звіту</label><input id="repLabel" placeholder="Звіт +2 години (14:00)" /></div>
+              <div class="field"><label class="field-label">Що зроблено за період</label><textarea id="repDone" rows="2" placeholder="Запущено розміщення по 30 майданчиках, надіслано звернення агентствам..."></textarea></div>
               <div class="grid-2" style="gap:8px;">
-                <div class="field"><label class="field-label">Полученный результат</label><input id="repResult" placeholder="17 опубликовано, 6 на модерации..." /></div>
-                <div class="field"><label class="field-label">В работе</label><input id="repProg" placeholder="Публикация 3 роликов и финал отчёта" /></div>
+                <div class="field"><label class="field-label">Отриманий результат</label><input id="repResult" placeholder="Опубліковано, на модерації..." /></div>
+                <div class="field"><label class="field-label">У роботі</label><input id="repProg" placeholder="Публікація роликів та фінальна перевірка" /></div>
               </div>
-              <div class="field"><label class="field-label">Ссылка на таблицу Google Диска</label><input id="repUrl" placeholder="https://docs.google.com/spreadsheets/d/..." /></div>
+              <div class="field"><label class="field-label">Посилання на таблицю Google Диску</label><input id="repUrl" placeholder="https://docs.google.com/spreadsheets/d/..." /></div>
               <div class="action-bar" style="margin-bottom:12px;">
-                <button class="btn btn-sm" onclick="saveInterimReport()">+ Сохранить отчёт</button>
-                <button class="btn btn-ghost btn-sm" onclick="copyLatestReportText()">Копировать текст для заказчика</button>
+                <button class="btn btn-sm" onclick="saveInterimReport()">+ Зберегти звіт</button>
+                <button class="btn btn-ghost btn-sm" onclick="copyLatestReportText()">Копіювати текст звіту</button>
               </div>
               <div class="table-wrap scroll-box">
                 <table>
-                  <thead><tr><th>Время</th><th>Этап</th><th>Результат</th><th></th></tr></thead>
+                  <thead><tr><th>Час</th><th>Етап</th><th>Результат</th><th></th></tr></thead>
                   <tbody id="reportsTableBody"></tbody>
                 </table>
               </div>
@@ -543,26 +541,26 @@
             <div class="card">
               <div class="card-head">
                 <div>
-                  <h3>Вкладки Excel: WhatsApp / Facebook / Соцсети</h3>
-                  <p class="card-sub">Все записи автоматически попадают в 6-вкладочный Master Excel (.xlsx)</p>
+                  <h3>Вкладки Excel: WhatsApp / Facebook / Соцмережі</h3>
+                  <p class="card-sub">Усі записи автоматично потрапляють у 6-вкладочний Excel (.xlsx)</p>
                 </div>
-                <select id="chSelect" style="width:165px;" onchange="renderChannelTable()">
+                <select id="chSelect" style="width:175px;" onchange="renderChannelTable()">
                   <option value="whatsapp">WhatsApp (Агентства)</option>
-                  <option value="facebook">Facebook (Группы)</option>
-                  <option value="socials">Социальные сети</option>
+                  <option value="facebook">Facebook (Групи)</option>
+                  <option value="socials">Соціальні мережі</option>
                 </select>
               </div>
               <div class="grid-2" style="gap:8px;">
-                <div class="field"><label class="field-label">Название (агентство / группа / ролик)</label><input id="chTitle" placeholder="Название..." /></div>
-                <div class="field"><label class="field-label">Контакт / Ссылка</label><input id="chContact" placeholder="+34... или https://..." /></div>
-                <div class="field"><label class="field-label">Статус</label><input id="chStatus" value="Отправлено" /></div>
-                <div class="field"><label class="field-label">Ответ / Статистика</label><input id="chMetrics" placeholder="Ответ или просмотры" /></div>
+                <div class="field"><label class="field-label">Назва (агентство / група / ролик)</label><input id="chTitle" placeholder="Назва..." /></div>
+                <div class="field"><label class="field-label">Контакт / Посилання</label><input id="chContact" placeholder="+34... або https://..." /></div>
+                <div class="field"><label class="field-label">Статус</label><input id="chStatus" value="Надіслано" /></div>
+                <div class="field"><label class="field-label">Відповідь / Статистика</label><input id="chMetrics" placeholder="Відповідь або перегляди" /></div>
               </div>
-              <div class="field"><label class="field-label">Причина / Заметка</label><input id="chNote" placeholder="Комментарий..." /></div>
-              <button class="btn btn-sm" style="margin-bottom:12px;" onclick="saveChannelItem()">+ Добавить строку в Excel</button>
+              <div class="field"><label class="field-label">Причина / Примітка</label><input id="chNote" placeholder="Коментар..." /></div>
+              <button class="btn btn-sm" style="margin-bottom:12px;" onclick="saveChannelItem()">+ Додати рядок в Excel</button>
               <div class="table-wrap scroll-box">
                 <table>
-                  <thead><tr><th>Объект</th><th>Статус</th><th>Метрики / Заметка</th><th></th></tr></thead>
+                  <thead><tr><th>Об'єкт</th><th>Статус</th><th>Метрики / Примітка</th><th></th></tr></thead>
                   <tbody id="channelsTableBody"></tbody>
                 </table>
               </div>
@@ -575,12 +573,12 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Отдельный центр ошибок и ограничений</h2>
-                <p class="card-sub">Каждая ошибка валидации, антибот-проверка или пауза аккаунта сохраняется отдельно со скриншотом</p>
+                <h2>Окремий центр помилок і обмежень</h2>
+                <p class="card-sub">Кожна помилка валідації, антибот-перевірка або пауза акаунта зберігається окремо зі скріншотом</p>
               </div>
               <div class="action-bar">
-                <button class="btn btn-ghost btn-sm" onclick="retryErrorsOnly()">↻ Повторить проблемные</button>
-                <button class="btn btn-ghost btn-sm" onclick="clearErrors()">Очистить ошибки</button>
+                <button class="btn btn-ghost btn-sm" onclick="retryErrorsOnly()">Повторити проблемні</button>
+                <button class="btn btn-ghost btn-sm" onclick="clearErrors()">Очистити помилки</button>
               </div>
             </div>
             <div id="errorsList" class="error-list"></div>
@@ -589,14 +587,14 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h3>Полный журнал выполнения агента</h3>
-                <p class="card-sub">Хронология всех запусков, проверок дубликатов и ответов</p>
+                <h3>Повний журнал виконання агента</h3>
+                <p class="card-sub">Хронологія всіх запусків, перевірок дублікатів і відповідей</p>
               </div>
-              <button class="btn btn-ghost btn-sm" onclick="clearLogs()">Очистить логи</button>
+              <button class="btn btn-ghost btn-sm" onclick="clearLogs()">Очистити логи</button>
             </div>
             <div class="table-wrap scroll-box">
               <table>
-                <thead><tr><th>Время</th><th>Площадка</th><th>Уровень</th><th>Сообщение</th></tr></thead>
+                <thead><tr><th>Час</th><th>Майданчик</th><th>Рівень</th><th>Повідомлення</th></tr></thead>
                 <tbody id="fullLogsBody"></tbody>
               </table>
             </div>
@@ -608,33 +606,33 @@
           <div class="grid-2">
             <div class="card">
               <div class="card-head">
-                <div><h3>Общие шаги ядра (80%)</h3><p class="card-sub">Единый пайплайн для любых площадок и стран</p></div>
+                <div><h3>Спільні кроки ядра (80%)</h3><p class="card-sub">Єдиний пайплайн для будь-яких майданчиків і країн</p></div>
                 <span class="tag solid">Core</span>
               </div>
               <ul class="arch-list">
-                <li><strong>1. Универсальная карточка и фото</strong>Недвижимость, товары и услуги; реальные фото и 5 языков.</li>
-                <li><strong>2. Дедупликация и гардрейл аккаунтов</strong>Пропуск уже поданных площадок и автопауза при предупреждениях аккаунта.</li>
-                <li><strong>3. AI DOM/Vision анализатор + единое окно Chrome</strong>Разбирает любые формы, подставляет произвольные характеристики, честно останавливается на CAPTCHA/2FA.</li>
-                <li><strong>4. Полная персистентность и 6-вкладочный Excel</strong>SQLite сохраняет прогресс, скриншоты, ошибки и генерирует Master Excel для Google Диска.</li>
+                <li><strong>1. Універсальна картка та фото</strong>Нерухомість, товари й послуги; реальні фото та 5 мов.</li>
+                <li><strong>2. Дедуплікація та контроль акаунтів</strong>Пропуск уже поданих майданчиків і автопауза при попередженнях акаунта.</li>
+                <li><strong>3. AI DOM/Vision аналізатор + єдине вікно браузера</strong>Розбирає будь-які форми, підставляє довільні характеристики, чесно зупиняється на CAPTCHA/2FA.</li>
+                <li><strong>4. Повна персистентність і 6-вкладочний Excel</strong>База зберігає прогрес, скріншоти, помилки та формує готовий Excel.</li>
               </ul>
             </div>
 
             <div class="card">
               <div class="card-head">
-                <div><h3>Специфика конкретной площадки (20%)</h3><p class="card-sub">Задаётся JSON-конфигом без правки кода агента</p></div>
+                <div><h3>Специфіка конкретного майданчика (20%)</h3><p class="card-sub">Налаштовується JSON-конфігом без зміни коду агента</p></div>
                 <span class="tag white">Adapter</span>
               </div>
               <ul class="arch-list">
-                <li><strong>1. URL подачи и разрешённый канал</strong>Playwright Form (Chrome CDP / Cookies), Kyero v3 XML, OpenImmo XML или REST API.</li>
-                <li><strong>2. Маппинг полей и дерево категорий</strong>CSS-селекторы / XML-теги, язык публикации и лимит фото.</li>
-                <li><strong>3. Ограничения и резервная замена</strong>1-клик замена проблемных площадок из проверенного пула.</li>
+                <li><strong>1. URL подачі та дозволений канал</strong>Playwright Form (Chrome CDP / Cookies), Kyero v3 XML, OpenImmo XML або REST API.</li>
+                <li><strong>2. Мапінг полів і дерево категорій</strong>CSS-селектори / XML-теги, мова публікації та ліміт фото.</li>
+                <li><strong>3. Обмеження та резервна заміна</strong>Заміна проблемних майданчиків у 1 клік із перевіреного пулу.</li>
               </ul>
               <div class="action-bar" style="margin-top:14px;">
-                <button class="btn btn-sm" onclick="exportMasterXlsx()">↓ Master Excel (.xlsx)</button>
-                <button class="btn btn-ghost btn-sm" onclick="exportKyeroXML()">↓ Kyero v3 XML</button>
-                <button class="btn btn-ghost btn-sm" onclick="exportOpenImmoXML()">↓ OpenImmo XML</button>
-                <button class="btn btn-ghost btn-sm" onclick="exportCSV()">↓ CSV</button>
-                <button class="btn btn-ghost btn-sm" onclick="exportJSON()">↓ JSON</button>
+                <button class="btn btn-sm" onclick="exportMasterXlsx()">Excel (.xlsx)</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportKyeroXML()">Kyero v3 XML</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportOpenImmoXML()">OpenImmo XML</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportCSV()">CSV</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportJSON()">JSON</button>
               </div>
             </div>
           </div>
@@ -642,38 +640,38 @@
           <div class="grid-2">
             <div class="card">
               <div class="card-head">
-                <div><h3>Инспектор адаптера площадки</h3><p class="card-sub">JSON-конфиг и готовый Python Playwright-скрипт</p></div>
+                <div><h3>Інспектор адаптера майданчика</h3><p class="card-sub">JSON-конфіг і готовий Python Playwright-скрипт</p></div>
                 <select id="inspectorSelect" style="width:220px;" onchange="renderInspector()"></select>
               </div>
               <div id="inspectorBox" class="code-box"></div>
               <div class="action-bar" style="margin-top:12px;">
-                <button class="btn btn-ghost btn-sm" onclick="downloadPlaywrightScript()">↓ Скачать Python Playwright скрипт</button>
+                <button class="btn btn-ghost btn-sm" onclick="downloadPlaywrightScript()">Завантажити Python Playwright скрипт</button>
               </div>
             </div>
 
             <div class="card">
               <div class="card-head">
-                <div><h3>Подключить новый сайт вручную</h3><p class="card-sub">Idealista и Fotocasa заблокированы программно.</p></div>
+                <div><h3>Підключити новий сайт вручну</h3><p class="card-sub">Idealista та Fotocasa заблоковані програмно.</p></div>
                 <span class="tag">No-code</span>
               </div>
               <div class="grid-2" style="gap:10px;">
-                <div class="field"><label class="field-label">Название площадки</label><input id="npName" placeholder="OLX / MundiCasa / Etsy..." /></div>
-                <div class="field"><label class="field-label">Страна</label><input id="npCountry" placeholder="Испания / Польша / ЕС" /></div>
+                <div class="field"><label class="field-label">Назва майданчика</label><input id="npName" placeholder="OLX / MundiCasa / Etsy..." /></div>
+                <div class="field"><label class="field-label">Країна</label><input id="npCountry" placeholder="Іспанія / Польща / ЄС" /></div>
                 <div class="field"><label class="field-label">Тип</label>
-                  <select id="npCategory"><option value="Портал недвижимости">Портал недвижимости</option><option value="Маркетплейс товаров">Маркетплейс товаров</option><option value="Инвестиционная">Инвестиционная</option><option value="Сайт объявлений">Сайт объявлений</option></select>
+                  <select id="npCategory"><option value="Портал нерухомості">Портал нерухомості</option><option value="Маркетплейс товарів">Маркетплейс товарів</option><option value="Інвестиційна">Інвестиційна</option><option value="Сайт оголошень">Сайт оголошень</option></select>
                 </div>
-                <div class="field"><label class="field-label">Интеграция</label>
+                <div class="field"><label class="field-label">Інтеграція</label>
                   <select id="npMethod"><option value="Playwright Form">Playwright Form</option><option value="Kyero XML Feed">Kyero XML Feed</option><option value="OpenImmo XML">OpenImmo XML</option><option value="REST API">REST API</option></select>
                 </div>
-                <div class="field"><label class="field-label">URL подачи</label><input id="npUrl" type="url" placeholder="https://..." /></div>
-                <div class="field"><label class="field-label">Язык</label>
-                  <select id="npLang"><option value="es">ES</option><option value="en">EN</option><option value="de">DE</option><option value="fr">FR</option><option value="ru">RU</option></select>
+                <div class="field"><label class="field-label">URL подачі</label><input id="npUrl" type="url" placeholder="https://..." /></div>
+                <div class="field"><label class="field-label">Мова</label>
+                  <select id="npLang"><option value="uk">UK</option><option value="es">ES</option><option value="en">EN</option><option value="de">DE</option><option value="fr">FR</option></select>
                 </div>
               </div>
-              <div class="field"><label class="field-label">JSON маппинга полей</label><textarea id="npMapping" rows="4">{"category_path":"General > Listing","title_field":"input[name='title']","price_field":"input[name='price']","max_photos":15}</textarea></div>
+              <div class="field"><label class="field-label">JSON мапінгу полів</label><textarea id="npMapping" rows="4">{"category_path":"General > Listing","title_field":"input[name='title']","price_field":"input[name='price']","max_photos":15}</textarea></div>
               <div class="action-bar" style="justify-content:space-between;">
                 <span id="npStatusMsg" class="muted"></span>
-                <button class="btn" onclick="addCustomPortal()">+ Добавить площадку</button>
+                <button class="btn" onclick="addCustomPortal()">+ Додати майданчик</button>
               </div>
             </div>
           </div>
@@ -684,19 +682,19 @@
           <div class="card" style="padding:12px 16px;">
             <div class="action-bar" style="justify-content:space-between;">
               <div>
-                <strong style="color:var(--green-dark);">Дополнительные разделы</strong>
-                <div class="muted">Адаптеры площадок, XML-фиды и журнал ошибок</div>
+                <strong style="color:var(--green-dark);">Додаткові розділи</strong>
+                <div class="muted">Адаптери майданчиків, XML-фіди та журнал помилок</div>
               </div>
               <div class="action-bar">
-                <button class="btn btn-ghost btn-sm" onclick="switchPage('adapters')">Адаптеры и XML</button>
-                <button class="btn btn-ghost btn-sm" onclick="switchPage('errors')">Ошибки и логи</button>
+                <button class="btn btn-ghost btn-sm" onclick="switchPage('adapters')">Адаптери і XML</button>
+                <button class="btn btn-ghost btn-sm" onclick="switchPage('errors')">Помилки і логи</button>
               </div>
             </div>
           </div>
 
           <div class="card">
             <div class="card-head">
-              <div><h2>Настройки браузера Playwright, Chrome CDP и AI</h2><p class="card-sub">Все параметры сохраняются в базе данных и применяются к новым запускам</p></div>
+              <div><h2>Налаштування браузера Playwright, Chrome CDP та AI</h2><p class="card-sub">Усі параметри зберігаються в базі даних і застосовуються до нових запусків</p></div>
             </div>
             <div class="grid-2">
               <div>
@@ -704,33 +702,33 @@
                   <label class="field-label">URL локального Chrome CDP</label>
                   <div style="display:flex;gap:8px;">
                     <input id="sCdpUrl" type="text" placeholder="http://127.0.0.1:9222" autocomplete="off" />
-                    <button id="sCdpLaunchBtn" class="btn btn-ghost" onclick="launchChromeCDP()">Открыть Chrome</button>
+                    <button id="sCdpLaunchBtn" class="btn btn-ghost" onclick="launchChromeCDP()">Відкрити Chrome</button>
                   </div>
                 </div>
                 <div class="grid-2" style="gap:10px;">
-                  <div class="field"><label class="field-label">Скорость набора текста</label>
-                    <select id="sTypingSpeed"><option value="fast">Быстрая</option><option value="normal">Обычная</option><option value="human">Человеческая</option></select>
+                  <div class="field"><label class="field-label">Швидкість набору тексту</label>
+                    <select id="sTypingSpeed"><option value="fast">Швидка</option><option value="normal">Звичайна</option><option value="human">Людська (плавна)</option></select>
                   </div>
                   <div class="field"><label class="field-label">Режим без CDP</label>
-                    <select id="sBrowserMode"><option value="cdp_or_visible">Видимое окно Chromium</option><option value="headless">Фоновый (Headless)</option></select>
+                    <select id="sBrowserMode"><option value="cdp_or_visible">Видиме вікно Chromium</option><option value="headless">Фоновий (Headless)</option></select>
                   </div>
                 </div>
                 <div class="field">
-                  <label class="field-label">Gemini API Key (опционально — для AI Vision и AI Discovery)</label>
-                  <input id="sGeminiKey" type="password" autocomplete="new-password" placeholder="Оставьте пустым, чтобы не менять" />
+                  <label class="field-label">Gemini API Key (опціонально — для AI Vision та AI Discovery)</label>
+                  <input id="sGeminiKey" type="password" autocomplete="new-password" placeholder="Залиште порожнім, щоб не змінювати" />
                   <div id="sGeminiHint" class="muted"></div>
                 </div>
               </div>
               <div>
-                <div class="field"><label class="field-label">Запрещённые площадки (через запятую)</label><input id="sExcluded" type="text" value="idealista,fotocasa" autocomplete="off" /></div>
+                <div class="field"><label class="field-label">Заборонені майданчики (через кому)</label><input id="sExcluded" type="text" value="idealista,fotocasa" autocomplete="off" /></div>
                 <label class="check-box" style="margin-bottom:14px;">
                   <input id="sDryRun" type="checkbox" />
-                  <span><strong style="color:var(--green-dark);">Режим черновика (Dry-Run)</strong><br/><span class="muted">Заполняет форму и загружает фото без финального нажатия «Опубликовать».</span></span>
+                  <span><strong style="color:var(--green-dark);">Режим чернетки (Dry-Run)</strong><br/><span class="muted">Заповнює форму та завантажує фото без фінального натискання «Опублікувати».</span></span>
                 </label>
                 <div class="action-bar">
-                  <button class="btn" onclick="saveSettings()">Сохранить настройки</button>
-                  <button class="btn btn-ghost" onclick="downloadBackup()">Бэкап базы (JSON)</button>
-                  <button class="btn btn-ghost" onclick="document.getElementById('backupFileIn').click()">Восстановить бэкап</button>
+                  <button class="btn" onclick="saveSettings()">Зберегти налаштування</button>
+                  <button class="btn btn-ghost" onclick="downloadBackup()">Бекап бази (JSON)</button>
+                  <button class="btn btn-ghost" onclick="document.getElementById('backupFileIn').click()">Відновити бекап</button>
                   <input id="backupFileIn" type="file" accept="application/json" class="hidden" onchange="restoreBackup(event)" />
                 </div>
               </div>
@@ -749,19 +747,19 @@
     </button>
     <button class="mob-btn" data-page="card" onclick="switchPage('card')">
       <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-      <span>Карточка</span>
+      <span>Картка</span>
     </button>
     <button class="mob-btn" data-page="portals" onclick="switchPage('portals')">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
-      <span>Площадки</span>
+      <span>Сайти</span>
     </button>
     <button class="mob-btn" data-page="reports" onclick="switchPage('reports')">
       <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/></svg>
-      <span>Отчёты</span>
+      <span>Звіти</span>
     </button>
     <button class="mob-btn" data-page="settings" onclick="switchPage('settings')">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33"/></svg>
-      <span>Ещё</span>
+      <span>Ще</span>
     </button>
   </nav>
 
@@ -769,8 +767,8 @@
   <div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
     <div class="modal-card">
       <div class="card-head">
-        <h3 id="modalTitle">Детали</h3>
-        <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕ Закрыть</button>
+        <h3 id="modalTitle">Деталі</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal()">Закрити</button>
       </div>
       <div id="modalBody"></div>
     </div>

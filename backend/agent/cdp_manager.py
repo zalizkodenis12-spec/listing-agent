@@ -64,7 +64,7 @@ def launch_chrome_cdp(
     if not exe:
         return {
             "ok": False,
-            "error": "Chrome / Edge не найден на этом ПК. Установите Google Chrome или укажите VERDELIST_CHROME_PATH.",
+            "error": "Chrome / Edge не знайдено на цьому ПК. Встановіть Google Chrome або вкажіть VERDELIST_CHROME_PATH.",
             "cdp_url": f"http://127.0.0.1:{port}",
         }
 
@@ -104,7 +104,7 @@ def launch_chrome_cdp(
             "executable": exe,
             "cdp_url": f"http://127.0.0.1:{int(port)}",
             "profile_dir": str(prof),
-            "message": f"Открыто единое окно Chrome (CDP порт {port}). Войдите в нужные площадки — агент будет работать в этом окне.",
+            "message": f"Відкрито єдине вікно Chrome (CDP порт {port}). Увійдіть на потрібні майданчики — агент працюватиме в цьому вікні.",
         }
     except Exception as exc:
         return {"ok": False, "error": str(exc), "cdp_url": f"http://127.0.0.1:{port}"}

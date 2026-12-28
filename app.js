@@ -1,5 +1,4 @@
-// VerdeList AI v3.0 — Persistent Frontend Controller
-// Zero state loss on F5 reload, zero polling overwrites while editing, full Accounts Vault & 6-Tab Reports
+// VerdeList AI — Український інтерфейс і контролер (персистентність F5, захист полів, акаунти та звіти)
 
 if (window.Telegram && window.Telegram.WebApp) {
   window.Telegram.WebApp.ready();
@@ -12,7 +11,7 @@ if (window.Telegram && window.Telegram.WebApp) {
 
 let appState = null;
 let activeListingId = localStorage.getItem("vl_listing_id") || "";
-let activeCardLang = localStorage.getItem("vl_card_lang") || "es";
+let activeCardLang = localStorage.getItem("vl_card_lang") || "uk";
 let currentPage = localStorage.getItem("vl_page") || "dashboard";
 let pollTimer = null;
 let pollInFlight = false;
@@ -66,7 +65,7 @@ async function api(path, opts = {}) {
   const headers = Object.assign({}, isForm ? {} : { "Content-Type": "application/json" }, opts.headers || {});
   const resp = await fetch(path, Object.assign({}, opts, { headers }));
   if (!resp.ok) {
-    let detail = `Ошибка HTTP ${resp.status}`;
+    let detail = `Помилка HTTP ${resp.status}`;
     try {
       const j = await resp.json();
       if (j.detail) detail = j.detail;
@@ -78,27 +77,27 @@ async function api(path, opts = {}) {
 
 function statusBadge(st) {
   switch (st) {
-    case "published": return { label: "Опубликовано", cls: "tag solid" };
-    case "moderation": return { label: "На модерации", cls: "tag" };
-    case "owner_action": return { label: "Действие владельца", cls: "tag white" };
-    case "error": return { label: "Ошибка", cls: "tag dashed" };
-    default: return { label: "Ожидает", cls: "tag dashed" };
+    case "published": return { label: "Опубліковано", cls: "tag solid" };
+    case "moderation": return { label: "На модерації", cls: "tag" };
+    case "owner_action": return { label: "Дія власника", cls: "tag white" };
+    case "error": return { label: "Помилка", cls: "tag dashed" };
+    default: return { label: "Очікує", cls: "tag dashed" };
   }
 }
 
 function healthBadge(st) {
   switch (st) {
-    case "active": return { label: "Активен", cls: "tag solid" };
-    case "limited": return { label: "Ограничение", cls: "tag white" };
-    case "warning": return { label: "Предупреждение", cls: "tag dashed" };
+    case "active": return { label: "Активний", cls: "tag solid" };
+    case "limited": return { label: "Обмеження", cls: "tag white" };
+    case "warning": return { label: "Попередження", cls: "tag dashed" };
     case "banned": return { label: "Бан (Пауза)", cls: "tag dashed" };
-    default: return { label: "Нужен вход", cls: "tag" };
+    default: return { label: "Потрібен вхід", cls: "tag" };
   }
 }
 
 function formatTs(ts) {
   if (!ts) return "—";
-  return new Date(ts * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(ts * 1000).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 function getActiveListing() {
@@ -106,7 +105,7 @@ function getActiveListing() {
   return appState.listings.find(x => x.id === activeListingId) || appState.listings[0] || null;
 }
 
-// ==================== NAVIGATION (PERSISTED ACROSS F5) ====================
+// ==================== НАВІГАЦІЯ ====================
 function switchPage(page) {
   const target = document.getElementById("page-" + page);
   if (!target) page = "dashboard";
@@ -137,7 +136,7 @@ function switchPortalsSubTab(sub) {
   document.getElementById("subTabDiscBtn").classList.toggle("active", sub === "discovery");
 }
 
-// ==================== STATE SYNC (SEQUENTIAL NON-OVERLAPPING POLL) ====================
+// ==================== СИНХРОНІЗАЦІЯ СТАНУ ====================
 async function refreshState(forceHydrateCard = false) {
   if (pollInFlight && !forceHydrateCard) return;
   pollInFlight = true;
@@ -164,7 +163,7 @@ async function refreshState(forceHydrateCard = false) {
 
     nextMs = data.live && data.live.running ? 900 : 6000;
   } catch (e) {
-    console.error("State load error:", e);
+    console.error("Помилка завантаження стану:", e);
   } finally {
     pollInFlight = false;
     pollTimer = setTimeout(() => refreshState(false), nextMs);
@@ -178,7 +177,7 @@ function renderTopbar() {
   if (optsKey !== lastListingOptsKey && document.activeElement !== sel) {
     lastListingOptsKey = optsKey;
     sel.innerHTML = listings.map(l =>
-      `<option value="${esc(l.id)}" ${l.id === activeListingId ? "selected" : ""}>${esc(l.name)} (${Number(l.price).toLocaleString("ru-RU")} ${esc(l.currency)})</option>`
+      `<option value="${esc(l.id)}" ${l.id === activeListingId ? "selected" : ""}>${esc(l.name)} (${Number(l.price).toLocaleString("uk-UA")} ${esc(l.currency)})</option>`
     ).join("");
   }
 
@@ -186,12 +185,12 @@ function renderTopbar() {
   const heroBtn = document.getElementById("heroRunBtn");
   const statusPill = document.getElementById("liveStatusPill");
   if (live.running) {
-    heroBtn.textContent = "Остановить агента";
+    heroBtn.textContent = "Зупинити агента";
     heroBtn.classList.add("running");
-    statusPill.innerHTML = `<span class="dot pulse"></span> Работает (${live.processed}/${live.total})`;
+    statusPill.innerHTML = `<span class="dot pulse"></span> Працює (${live.processed}/${live.total})`;
     statusPill.className = "pill solid";
   } else {
-    heroBtn.textContent = "Запустить агента";
+    heroBtn.textContent = "Запустити агента";
     heroBtn.classList.remove("running");
     statusPill.className = "pill hidden";
   }
@@ -203,27 +202,27 @@ function renderTopbar() {
   const sCdpBtn = document.getElementById("sCdpLaunchBtn");
 
   if (appState.is_cloud) {
-    cdpBadge.textContent = "Облако";
+    cdpBadge.textContent = "Хмара";
     cdpBadge.className = "tag solid";
-    cdpHint.textContent = "Playwright Chromium работает автономно на сервере.";
+    cdpHint.textContent = "Playwright Chromium працює автономно на сервері.";
     if (cdpBtn) cdpBtn.classList.add("hidden");
     if (sCdpBtn) sCdpBtn.classList.add("hidden");
   } else if (cdp.connected) {
-    cdpBadge.textContent = "Подключено";
+    cdpBadge.textContent = "Підключено";
     cdpBadge.className = "tag solid";
     cdpHint.textContent = `${cdp.browser || "Chrome"} • Вкладок: ${cdp.tabs_count || 0}`;
     if (cdpBtn) cdpBtn.classList.remove("hidden");
     if (sCdpBtn) sCdpBtn.classList.remove("hidden");
   } else {
-    cdpBadge.textContent = "Оффлайн";
+    cdpBadge.textContent = "Офлайн";
     cdpBadge.className = "tag dashed";
-    cdpHint.textContent = "Откройте Chrome CDP для работы в одном видимом окне.";
+    cdpHint.textContent = "Відкрийте Chrome CDP для роботи в одному видимому вікні.";
     if (cdpBtn) cdpBtn.classList.remove("hidden");
     if (sCdpBtn) sCdpBtn.classList.remove("hidden");
   }
 }
 
-// ==================== DASHBOARD ====================
+// ==================== ПАНЕЛЬ АГЕНТА ====================
 function renderDashboard() {
   const portals = appState.portals || [];
   const pubs = appState.publications || {};
@@ -241,23 +240,23 @@ function renderDashboard() {
   document.getElementById("stPublished").textContent = published;
   document.getElementById("stModeration").textContent = moderation;
   document.getElementById("stIssues").textContent = ownerAction + errors;
-  document.getElementById("stIssuesSub").textContent = `Владелец: ${ownerAction} • Ошибки: ${errors}`;
+  document.getElementById("stIssuesSub").textContent = `Власник: ${ownerAction} • Помилки: ${errors}`;
 
   const liveRaw = appState.live || {};
   const liveMatches = liveRaw.running || !liveRaw.listing_id || liveRaw.listing_id === activeListingId;
   const live = liveMatches ? liveRaw : {
     running: false, current_portal: "", current_step: -1,
-    current_step_text: "Готов к запуску для выбранного объекта.",
+    current_step_text: "Готовий до запуску для обраного об'єкта.",
     processed: 0, total: portals.length, last_screenshot_url: "", last_ai_summary: "", last_filled_fields: []
   };
 
   const total = live.total || portals.length || 1;
   const processed = live.processed || 0;
   const pct = live.total ? Math.round((processed / total) * 100) : 0;
-  document.getElementById("progressText").textContent = `Прогресс: ${processed} / ${live.total || portals.length} (${pct}%)`;
+  document.getElementById("progressText").textContent = `Прогрес: ${processed} / ${live.total || portals.length} (${pct}%)`;
   document.getElementById("progressFill").style.width = pct + "%";
-  document.getElementById("currentPortalText").textContent = live.current_portal || "Ожидание запуска";
-  document.getElementById("liveStepText").textContent = live.current_step_text || "Состояние и скриншот сохраняются в SQLite даже после перезагрузки F5.";
+  document.getElementById("currentPortalText").textContent = live.current_portal || "Очікування запуску";
+  document.getElementById("liveStepText").textContent = live.current_step_text || "Стан і скріншот зберігаються в базі навіть після перезавантаження сторінки.";
 
   document.querySelectorAll("#pipelineSteps .step-card").forEach((el, idx) => {
     el.classList.remove("active", "done");
@@ -269,22 +268,22 @@ function renderDashboard() {
   const shotBox = document.getElementById("liveScreenshotBox");
   const thoughtBox = document.getElementById("aiThoughtBox");
   const filled = live.last_filled_fields || [];
-  document.getElementById("filledCountTag").textContent = `${filled.length} полей`;
+  document.getElementById("filledCountTag").textContent = `${filled.length} полів`;
 
   const shotUrl = live.last_screenshot_url ? safeUrl(live.last_screenshot_url) : "";
   if (shotUrl !== lastScreenshotRendered) {
     lastScreenshotRendered = shotUrl;
     if (shotUrl && shotUrl !== "#") {
-      shotBox.innerHTML = `<img src="${esc(shotUrl)}" alt="Playwright Screenshot" onclick="openScreenshotModal(${jsAttr(shotUrl)})" />`;
+      shotBox.innerHTML = `<img src="${esc(shotUrl)}" alt="Скріншот Playwright" onclick="openScreenshotModal(${jsAttr(shotUrl)})" />`;
     } else {
-      shotBox.innerHTML = `<div class="muted">После запуска агента здесь появится реальный скриншот страницы из Playwright.</div>`;
+      shotBox.innerHTML = `<div class="muted">Після запуску агента тут з'явиться реальний скріншот сторінки з Playwright.</div>`;
     }
   }
 
   if (live.last_ai_summary) {
     thoughtBox.classList.remove("hidden");
-    thoughtBox.innerHTML = `<strong>Анализ агента:</strong> ${esc(live.last_ai_summary)}` +
-      (filled.length ? `<div class="muted" style="margin-top:4px;">Заполнено: ${esc(filled.join(", "))}</div>` : "");
+    thoughtBox.innerHTML = `<strong>Аналіз агента:</strong> ${esc(live.last_ai_summary)}` +
+      (filled.length ? `<div class="muted" style="margin-top:4px;">Заповнено: ${esc(filled.join(", "))}</div>` : "");
   } else {
     thoughtBox.classList.add("hidden");
   }
@@ -292,16 +291,16 @@ function renderDashboard() {
   const logs = (appState.logs || []).slice(0, 25);
   document.getElementById("miniLogsBody").innerHTML = logs.length
     ? logs.map(l => `<tr><td class="muted" style="white-space:nowrap;">${formatTs(l.created_ts)}</td><td><strong>${esc(l.portal_name)}</strong></td><td>${esc(l.message)}</td></tr>`).join("")
-    : `<tr><td colspan="3" class="muted">Лог пуст</td></tr>`;
+    : `<tr><td colspan="3" class="muted">Журнал порожній</td></tr>`;
 
   document.getElementById("dashboardResultsBody").innerHTML = portals.map((p, idx) => {
     const pub = pubs[p.id];
     const sb = statusBadge(pub?.status);
     const pubHref = pub?.listing_url ? safeUrl(pub.listing_url) : "";
     const resCell = pub
-      ? `<div><strong>${esc(pub.confirmation_id || "—")}</strong> ${pubHref && pubHref !== "#" ? `<a href="${esc(pubHref)}" target="_blank" rel="noopener">↗</a>` : ""}</div>
+      ? `<div><strong>${esc(pub.confirmation_id || "—")}</strong> ${pubHref && pubHref !== "#" ? `<a href="${esc(pubHref)}" target="_blank" rel="noopener">Відкрити</a>` : ""}</div>
          <div class="muted">${esc(pub.note || "")}</div>`
-      : `<span class="muted">Ещё не запускалось</span>`;
+      : `<span class="muted">Ще не запускалося</span>`;
     return `
       <tr>
         <td><strong>${idx + 1}</strong></td>
@@ -312,9 +311,9 @@ function renderDashboard() {
         <td>${resCell}</td>
         <td>
           <div class="action-bar" style="gap:4px;flex-wrap:nowrap;">
-            <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(p.id)})" title="Запустить на этой площадке">▶</button>
-            ${pub?.screenshot_path ? `<button class="btn btn-ghost btn-sm" onclick="openScreenshotModal(${jsAttr(safeUrl(pub.screenshot_path))})" title="Скриншот">Фото</button>` : ""}
-            ${p.replacement_id ? `<button class="btn btn-ghost btn-sm" onclick="replacePortal(${jsAttr(p.id)})" title="Заменить на ${esc(p.replacement_name)}">⇄</button>` : ""}
+            <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(p.id)})" title="Запустити на цьому майданчику">Запуск</button>
+            ${pub?.screenshot_path ? `<button class="btn btn-ghost btn-sm" onclick="openScreenshotModal(${jsAttr(safeUrl(pub.screenshot_path))})" title="Скріншот">Фото</button>` : ""}
+            ${p.replacement_id ? `<button class="btn btn-ghost btn-sm" onclick="replacePortal(${jsAttr(p.id)})" title="Замінити на ${esc(p.replacement_name)}">Заміна</button>` : ""}
           </div>
         </td>
       </tr>
@@ -322,12 +321,14 @@ function renderDashboard() {
   }).join("");
 }
 
-// ==================== AGENT EXECUTION ====================
+// ==================== КЕРУВАННЯ АГЕНТОМ ====================
 async function startOrStopAgent() {
   if (appState?.live?.running) {
-    await api("/api/runs/stop", { method: "POST" });
-    showToast("Отправлен сигнал остановки");
-    refreshState();
+    try {
+      await api("/api/runs/stop", { method: "POST" });
+      showToast("Надіслано сигнал зупинки");
+      refreshState();
+    } catch (e) { showToast(e.message); }
     return;
   }
   const useSandbox = document.getElementById("runTargetMode").value === "sandbox";
@@ -336,7 +337,7 @@ async function startOrStopAgent() {
       method: "POST",
       body: JSON.stringify({ listing_id: activeListingId, portal_ids: [], force_retry: false, use_sandbox_urls: useSandbox }),
     });
-    showToast(useSandbox ? "Запущен реальный Playwright по 30 формам-песочнице" : "Запущен реальный Playwright / XML по реестру");
+    showToast(useSandbox ? "Запущено реальний Playwright по 30 тестових формах" : "Запущено реальний Playwright / XML по реєстру");
     refreshState();
   } catch (e) { showToast(e.message); }
 }
@@ -348,7 +349,7 @@ async function runDeduplication() {
       method: "POST",
       body: JSON.stringify({ listing_id: activeListingId, portal_ids: [], force_retry: false, use_sandbox_urls: useSandbox }),
     });
-    showToast("Повторный запуск: уже поданные площадки будут пропущены");
+    showToast("Повторний запуск: уже подані майданчики буде пропущено");
     refreshState();
   } catch (e) { showToast(e.message); }
 }
@@ -356,14 +357,14 @@ async function runDeduplication() {
 async function retryErrorsOnly() {
   const pubs = appState.publications || {};
   const ids = (appState.portals || []).filter(p => pubs[p.id]?.status === "error").map(p => p.id);
-  if (!ids.length) return showToast("Нет площадок со статусом «Ошибка»");
+  if (!ids.length) return showToast("Немає майданчиків зі статусом «Помилка»");
   const useSandbox = document.getElementById("runTargetMode").value === "sandbox";
   try {
     await api("/api/runs/start", {
       method: "POST",
       body: JSON.stringify({ listing_id: activeListingId, portal_ids: ids, force_retry: true, use_sandbox_urls: useSandbox }),
     });
-    showToast(`Перезапуск площадок с ошибками (${ids.length})`);
+    showToast(`Перезапуск майданчиків із помилками (${ids.length})`);
     refreshState();
   } catch (e) { showToast(e.message); }
 }
@@ -376,7 +377,7 @@ async function runSinglePortal(portalId) {
       method: "POST",
       body: JSON.stringify({ listing_id: activeListingId, portal_ids: [portalId], force_retry: true, use_sandbox_urls: useSandbox }),
     });
-    showToast("Запущена одиночная площадка в Playwright");
+    showToast("Запущено вибраний майданчик у Playwright");
     refreshState();
   } catch (e) { showToast(e.message); }
 }
@@ -384,7 +385,7 @@ async function runSinglePortal(portalId) {
 async function resolveOwnerActions() {
   try {
     const res = await api(`/api/runs/resolve-owner?listing_id=${encodeURIComponent(activeListingId)}`, { method: "POST" });
-    showToast(res.confirmed ? `Подтверждено площадок: ${res.confirmed}` : "Нет ожидающих действий владельца");
+    showToast(res.confirmed ? `Підтверджено майданчиків: ${res.confirmed}` : "Немає очікуваних дій власника");
     refreshState();
   } catch (e) { showToast(e.message); }
 }
@@ -392,7 +393,7 @@ async function resolveOwnerActions() {
 async function replacePortal(portalId) {
   try {
     const res = await api(`/api/portals/${encodeURIComponent(portalId)}/replace`, { method: "POST" });
-    showToast(`Заменена на ${res.portal.name}`);
+    showToast(`Замінено на ${res.portal.name}`);
     refreshState();
   } catch (e) { showToast(e.message); }
 }
@@ -400,7 +401,7 @@ async function replacePortal(portalId) {
 async function replaceAllRestricted() {
   try {
     const res = await api("/api/portals/replace-all", { method: "POST" });
-    showToast(res.replaced ? `Заменено площадок: ${res.replaced}` : "Все замены уже применены");
+    showToast(res.replaced ? `Замінено майданчиків: ${res.replaced}` : "Усі заміни вже застосовано");
     refreshState();
   } catch (e) { showToast(e.message); }
 }
@@ -409,7 +410,7 @@ async function resetStatuses() {
   try {
     await api(`/api/runs/reset?listing_id=${encodeURIComponent(activeListingId)}`, { method: "POST" });
     lastScreenshotRendered = "";
-    showToast("Статусы сброшены");
+    showToast("Статуси скинуто");
     refreshState();
   } catch (e) { showToast(e.message); }
 }
@@ -422,7 +423,7 @@ async function launchChromeCDP() {
   } catch (e) { showToast(e.message); }
 }
 
-// ==================== CARD & CONTENT STUDIO ====================
+// ==================== КАРТКА ТА КОНТЕНТ ====================
 function selectListing(id) {
   activeListingId = id;
   saveUiPref("vl_listing_id", id);
@@ -439,7 +440,7 @@ async function createRandomSpainDemo() {
     await refreshState(true);
     switchPage("card");
     loadMarketingKit();
-    showToast(`Создана демо-квартира: ${res.listing.name} (+ 3 фото)`);
+    showToast(`Створено демо-квартиру: ${res.listing.name} (+ 3 фото)`);
   } catch (e) { showToast(e.message); }
 }
 
@@ -447,7 +448,7 @@ async function createNewListing() {
   const newItem = {
     id: "item-" + Date.now().toString(36),
     item_type: "product",
-    name: "Новый товар / объект",
+    name: "Новий товар / об'єкт",
     price: 150,
     currency: "EUR",
     country: "Europe",
@@ -456,9 +457,9 @@ async function createNewListing() {
     district: "",
     postal_code: "08001",
     category_hint: "General > For Sale",
-    condition: "Новый",
-    specs: { "Бренд": "Custom", "Доставка": "ЕС и мир" },
-    contact_name: "Владелец",
+    condition: "Новий",
+    specs: { "Бренд": "Custom", "Доставка": "ЄС та світ" },
+    contact_name: "Власник",
     seller_type: "private",
     phone: "+34 600 000 000",
     email: "owner@example.com",
@@ -467,23 +468,25 @@ async function createNewListing() {
     photos: [],
     texts: {},
   };
-  const res = await api("/api/listings", { method: "POST", body: JSON.stringify(newItem) });
-  activeListingId = res.listing.id;
-  saveUiPref("vl_listing_id", activeListingId);
-  setCardDirty(false);
-  await refreshState(true);
-  switchPage("card");
-  showToast("Создана новая карточка");
+  try {
+    const res = await api("/api/listings", { method: "POST", body: JSON.stringify(newItem) });
+    activeListingId = res.listing.id;
+    saveUiPref("vl_listing_id", activeListingId);
+    setCardDirty(false);
+    await refreshState(true);
+    switchPage("card");
+    showToast("Створено нову картку");
+  } catch (e) { showToast(e.message); }
 }
 
 async function deleteActiveListing() {
-  if (!confirm("Удалить текущую карточку?")) return;
+  if (!confirm("Видалити поточну картку?")) return;
   try {
     await api(`/api/listings/${encodeURIComponent(activeListingId)}`, { method: "DELETE" });
     activeListingId = "";
     setCardDirty(false);
     await refreshState(true);
-    showToast("Карточка удалена");
+    showToast("Картку видалено");
   } catch (e) { showToast(e.message); }
 }
 
@@ -521,8 +524,8 @@ function renderSpecsRows() {
   const box = document.getElementById("specsContainer");
   box.innerHTML = draftSpecs.map((row, idx) => `
     <div class="spec-row">
-      <input type="text" value="${esc(row.k)}" placeholder="Параметр" oninput="draftSpecs[${idx}].k=this.value;setCardDirty(true);" />
-      <input type="text" value="${esc(row.v)}" placeholder="Значение" oninput="draftSpecs[${idx}].v=this.value;setCardDirty(true);" />
+      <input type="text" autocomplete="off" value="${esc(row.k)}" placeholder="Параметр" oninput="draftSpecs[${idx}].k=this.value;setCardDirty(true);" />
+      <input type="text" autocomplete="off" value="${esc(row.v)}" placeholder="Значення" oninput="draftSpecs[${idx}].v=this.value;setCardDirty(true);" />
       <button class="btn btn-ghost btn-sm" style="padding:0;" onclick="removeSpecRow(${idx})">✕</button>
     </div>
   `).join("");
@@ -532,6 +535,7 @@ function addSpecRow() { draftSpecs.push({ k: "", v: "" }); setCardDirty(true); r
 function removeSpecRow(idx) { draftSpecs.splice(idx, 1); setCardDirty(true); renderSpecsRows(); }
 
 function switchCardLang(lang, silent = false) {
+  if (!["uk", "es", "en", "de", "fr"].includes(lang)) lang = "uk";
   activeCardLang = lang;
   if (!silent) saveUiPref("vl_card_lang", lang);
   document.querySelectorAll("#page-card .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
@@ -575,7 +579,7 @@ async function uploadPhotos(event) {
     const cur = getActiveListing();
     if (cur && res.listing) { cur.photos = res.listing.photos; renderPhotos(cur); }
     refreshState(false);
-    showToast(`Загружено фото: ${files.length}`);
+    showToast(`Завантажено фото: ${files.length}`);
   } catch (e) { showToast(e.message); }
 }
 
@@ -585,7 +589,7 @@ async function deletePhoto(filename) {
     const cur = getActiveListing();
     if (cur && res.listing) { cur.photos = res.listing.photos; renderPhotos(cur); }
     refreshState(false);
-    showToast("Фото удалено");
+    showToast("Фото видалено");
   } catch (e) { showToast(e.message); }
 }
 
@@ -601,7 +605,7 @@ function collectListingPayload() {
     id: current.id,
     item_type: document.getElementById("cItemType").value,
     condition: document.getElementById("cCondition").value.trim(),
-    name: document.getElementById("cName").value.trim() || "Объявление",
+    name: document.getElementById("cName").value.trim() || "Оголошення",
     price: Number(document.getElementById("cPrice").value) || 0,
     currency: document.getElementById("cCurrency").value,
     country: document.getElementById("cCountry").value.trim(),
@@ -623,12 +627,14 @@ function collectListingPayload() {
 }
 
 async function saveListingForm(silent = false) {
-  const payload = collectListingPayload();
-  await api("/api/listings", { method: "POST", body: JSON.stringify(payload) });
-  setCardDirty(false);
-  await refreshState(true);
-  loadMarketingKit();
-  if (!silent) showToast("Карточка сохранена в базе");
+  try {
+    const payload = collectListingPayload();
+    await api("/api/listings", { method: "POST", body: JSON.stringify(payload) });
+    setCardDirty(false);
+    await refreshState(true);
+    loadMarketingKit();
+    if (!silent) showToast("Картку збережено в базі");
+  } catch (e) { showToast(e.message); }
 }
 
 async function saveAndLaunch() {
@@ -638,10 +644,12 @@ async function saveAndLaunch() {
 }
 
 async function aiTranslateListing() {
-  await saveListingForm(true);
-  await api(`/api/listings/${encodeURIComponent(activeListingId)}/translate`, { method: "POST" });
-  await refreshState(true);
-  showToast("Созданы продающие тексты на 5 языках");
+  try {
+    await saveListingForm(true);
+    await api(`/api/listings/${encodeURIComponent(activeListingId)}/translate`, { method: "POST" });
+    await refreshState(true);
+    showToast("Згенеровано продаючі тексти на 5 мовах");
+  } catch (e) { showToast(e.message); }
 }
 
 async function loadMarketingKit() {
@@ -655,17 +663,17 @@ async function loadMarketingKit() {
       <div class="card" style="padding:14px;background:var(--bg);">
         <div class="card-head" style="margin-bottom:8px;">
           <h3>WhatsApp агентствам (ES)</h3>
-          <button class="btn btn-ghost btn-sm" onclick="copyText(window.__lastKit.whatsapp_es)">Копировать</button>
+          <button class="btn btn-ghost btn-sm" onclick="copyText(window.__lastKit.whatsapp_es)">Копіювати</button>
         </div>
         <div class="code-box" style="max-height:150px;">${esc(kit.whatsapp_es)}</div>
         <div class="card-head" style="margin:12px 0 8px;">
-          <h3>Пост в группы Facebook</h3>
-          <button class="btn btn-ghost btn-sm" onclick="copyText(window.__lastKit.facebook_post)">Копировать</button>
+          <h3>Пост у групи Facebook</h3>
+          <button class="btn btn-ghost btn-sm" onclick="copyText(window.__lastKit.facebook_post)">Копіювати</button>
         </div>
         <div class="code-box" style="max-height:160px;">${esc(kit.facebook_post)}</div>
       </div>
       <div class="card" style="padding:14px;background:var(--bg);">
-        <h3 style="margin-bottom:10px;">3 сценария роликов (Reels / TikTok / Shorts)</h3>
+        <h3 style="margin-bottom:10px;">3 сценарії роликів (Reels / TikTok / Shorts)</h3>
         <ul class="arch-list">
           ${(kit.video_scripts || []).map((v, i) => `
             <li>
@@ -673,7 +681,7 @@ async function loadMarketingKit() {
               <div>${esc(v.hook)}</div>
               <div class="muted" style="margin-top:3px;">${esc(v.body)}</div>
               <div style="margin-top:4px;font-weight:600;color:var(--green-dark);">${esc(v.cta)}</div>
-              <button class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="copyText(window.__lastKit.video_scripts[${i}].title + '\\n' + window.__lastKit.video_scripts[${i}].hook + '\\n' + window.__lastKit.video_scripts[${i}].body + '\\n' + window.__lastKit.video_scripts[${i}].cta)">Копировать сценарий</button>
+              <button class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="copyText(window.__lastKit.video_scripts[${i}].title + '\\n' + window.__lastKit.video_scripts[${i}].hook + '\\n' + window.__lastKit.video_scripts[${i}].body + '\\n' + window.__lastKit.video_scripts[${i}].cta)">Копіювати сценарій</button>
             </li>
           `).join("")}
         </ul>
@@ -683,10 +691,10 @@ async function loadMarketingKit() {
 }
 
 function copyText(t) {
-  navigator.clipboard?.writeText(String(t || "")).then(() => showToast("Скопировано в буфер")).catch(() => showToast("Скопируйте вручную"));
+  navigator.clipboard?.writeText(String(t || "")).then(() => showToast("Скопійовано в буфер")).catch(() => showToast("Скопіюйте вручну"));
 }
 
-// ==================== ACCOUNTS VAULT & MASTER REPORTS ====================
+// ==================== АКАУНТИ ТА ЗВІТИ ====================
 function renderReportsAndAccounts() {
   const portals = appState.portals || [];
   const pSel = document.getElementById("accPortalSelect");
@@ -694,7 +702,7 @@ function renderReportsAndAccounts() {
   const pKey = portals.map(p => `${p.id}:${p.name}`).join("|");
   if (pKey !== lastAccPortalOptsKey && document.activeElement !== pSel) {
     lastAccPortalOptsKey = pKey;
-    pSel.innerHTML = `<option value="">Соцсеть / Без привязки к порталу</option>` +
+    pSel.innerHTML = `<option value="">Соцмережа / Без прив'язки до порталу</option>` +
       portals.map(p => `<option value="${esc(p.id)}" ${p.id === curVal ? "selected" : ""}>${esc(p.name)}</option>`).join("");
   }
 
@@ -709,23 +717,23 @@ function renderReportsAndAccounts() {
         <td class="muted">${formatTs(a.last_checked_ts)}</td>
         <td>
           <div class="action-bar" style="gap:4px;flex-wrap:nowrap;">
-            <button class="btn btn-ghost btn-sm" onclick="cycleAccountHealth(${jsAttr(a.id)})" title="Обновить статус проверки">Статус</button>
-            <button class="btn btn-ghost btn-sm" onclick="deleteAccount(${jsAttr(a.id)})" title="Удалить">✕</button>
+            <button class="btn btn-ghost btn-sm" onclick="cycleAccountHealth(${jsAttr(a.id)})" title="Змінити статус перевірки">Статус</button>
+            <button class="btn btn-ghost btn-sm" onclick="deleteAccount(${jsAttr(a.id)})" title="Видалити">✕</button>
           </div>
         </td>
       </tr>
     `;
-  }).join("") : `<tr><td colspan="5" class="muted">Нет подключённых аккаунтов. Добавьте свой реальный аккаунт, Cookies JSON или API-токен в форме слева.</td></tr>`;
+  }).join("") : `<tr><td colspan="5" class="muted">Немає підключених акаунтів. Додайте свій реальний акаунт, Cookies JSON або API-токен у формі ліворуч.</td></tr>`;
 
   const reps = appState.interim_reports || [];
-  document.getElementById("reportsTableBody").innerHTML = reps.map(r => `
+  document.getElementById("reportsTableBody").innerHTML = reps.length ? reps.map(r => `
     <tr>
       <td class="muted" style="white-space:nowrap;">${formatTs(r.created_ts)}</td>
       <td><strong>${esc(r.report_label)}</strong><div class="muted">${esc(r.done_summary.slice(0, 90))}</div></td>
       <td>${esc(r.result_summary)}</td>
-      <td><button class="btn btn-ghost btn-sm" onclick="deleteReport(${r.id})">✕</button></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="deleteReport(${Number(r.id)})">✕</button></td>
     </tr>
-  `).join("");
+  `).join("") : `<tr><td colspan="4" class="muted">Звітів ще немає</td></tr>`;
 
   renderChannelTable();
 }
@@ -735,7 +743,7 @@ async function saveAccount() {
     await api("/api/accounts", {
       method: "POST",
       body: JSON.stringify({
-        platform_name: document.getElementById("accName").value.trim() || "Подключённый аккаунт",
+        platform_name: document.getElementById("accName").value.trim() || "Підключений акаунт",
         portal_id: document.getElementById("accPortalSelect").value,
         category: document.getElementById("accPortalSelect").value ? "portal" : "social",
         auth_type: document.getElementById("accAuthType").value,
@@ -749,7 +757,7 @@ async function saveAccount() {
     document.getElementById("accName").value = "";
     document.getElementById("accCookies").value = "";
     document.getElementById("accToken").value = "";
-    showToast("Аккаунт / сессия подключены");
+    showToast("Акаунт / сесію підключено");
     refreshState();
   } catch (e) { showToast(e.message); }
 }
@@ -759,11 +767,11 @@ async function cycleAccountHealth(id) {
   if (!acc) return;
   const order = ["active", "limited", "warning", "banned", "needs_login"];
   const notes = {
-    active: "Аккаунт проверен, ограничений показов нет",
-    limited: "Обнаружено ограничение показов / рекомендаций",
-    warning: "Предупреждение площадки — автоматизация на паузе",
-    banned: "Аккаунт заблокирован — автоматизация остановлена",
-    needs_login: "Требуется вход / обновление сессии",
+    active: "Акаунт перевірено, обмежень показів немає",
+    limited: "Виявлено обмеження показів / рекомендацій",
+    warning: "Попередження майданчика — автоматизація на паузі",
+    banned: "Акаунт заблоковано — автоматизацію зупинено",
+    needs_login: "Потрібен вхід / оновлення сесії",
   };
   const next = order[(order.indexOf(acc.health_status) + 1) % order.length];
   try {
@@ -771,42 +779,46 @@ async function cycleAccountHealth(id) {
       method: "POST",
       body: JSON.stringify(Object.assign({}, acc, { health_status: next, restrictions_note: notes[next] })),
     });
-    showToast(`${acc.platform_name} → ${healthBadge(next).label}`);
+    showToast(`${acc.platform_name} — ${healthBadge(next).label}`);
     refreshState();
   } catch (e) { showToast(e.message); }
 }
 
 async function deleteAccount(id) {
-  await api(`/api/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
-  showToast("Аккаунт удалён");
-  refreshState();
+  try {
+    await api(`/api/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
+    showToast("Акаунт видалено");
+    refreshState();
+  } catch (e) { showToast(e.message); }
 }
 
 async function saveInterimReport() {
-  const label = document.getElementById("repLabel").value.trim() || `Отчёт (${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })})`;
+  const label = document.getElementById("repLabel").value.trim() || `Звіт (${new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })})`;
   const done = document.getElementById("repDone").value.trim();
   const result = document.getElementById("repResult").value.trim();
   const prog = document.getElementById("repProg").value.trim();
   const url = document.getElementById("repUrl").value.trim();
-  if (!done) return showToast("Опишите, что сделано за период");
-  await api("/api/reports", {
-    method: "POST",
-    body: JSON.stringify({ report_label: label, done_summary: done, result_summary: result, in_progress: prog, sheet_url: url }),
-  });
-  document.getElementById("repDone").value = "";
-  showToast("Промежуточный отчёт сохранён в таблицу");
-  refreshState();
+  if (!done) return showToast("Опишіть, що зроблено за період");
+  try {
+    await api("/api/reports", {
+      method: "POST",
+      body: JSON.stringify({ report_label: label, done_summary: done, result_summary: result, in_progress: prog, sheet_url: url }),
+    });
+    document.getElementById("repDone").value = "";
+    showToast("Проміжний звіт збережено");
+    refreshState();
+  } catch (e) { showToast(e.message); }
 }
 
 async function deleteReport(id) {
-  await api(`/api/reports/${id}`, { method: "DELETE" });
-  refreshState();
+  try { await api(`/api/reports/${id}`, { method: "DELETE" }); refreshState(); }
+  catch (e) { showToast(e.message); }
 }
 
 function copyLatestReportText() {
   const latest = (appState.interim_reports || [])[0];
-  if (!latest) return showToast("Нет сохранённых отчётов");
-  const txt = `Промежуточный отчёт (${latest.report_label})\n• Сделано: ${latest.done_summary}\n• Результат: ${latest.result_summary}\n• В работе: ${latest.in_progress}` + (latest.sheet_url ? `\n• Актуальная таблица: ${latest.sheet_url}` : "");
+  if (!latest) return showToast("Немає збережених звітів");
+  const txt = `Проміжний звіт (${latest.report_label})\n- Зроблено: ${latest.done_summary}\n- Результат: ${latest.result_summary}\n- У роботі: ${latest.in_progress}` + (latest.sheet_url ? `\n- Актуальна таблиця: ${latest.sheet_url}` : "");
   copyText(txt);
 }
 
@@ -818,37 +830,39 @@ function renderChannelTable() {
       <td><strong>${esc(x.title)}</strong><div class="muted">${esc(x.contact_or_url)}</div></td>
       <td><span class="tag white">${esc(x.status)}</span><div class="muted">${esc(x.action_dt)}</div></td>
       <td><div>${esc(x.response_or_metrics)}</div><div class="muted">${esc(x.reason_or_note)}</div></td>
-      <td><button class="btn btn-ghost btn-sm" onclick="deleteChannelItem(${x.id})">✕</button></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="deleteChannelItem(${Number(x.id)})">✕</button></td>
     </tr>
-  `).join("") || `<tr><td colspan="4" class="muted">Записей пока нет</td></tr>`;
+  `).join("") || `<tr><td colspan="4" class="muted">Записів поки немає</td></tr>`;
 }
 
 async function saveChannelItem() {
   const title = document.getElementById("chTitle").value.trim();
-  if (!title) return showToast("Укажите название");
-  await api("/api/channels", {
-    method: "POST",
-    body: JSON.stringify({
-      channel: document.getElementById("chSelect").value,
-      title,
-      contact_or_url: document.getElementById("chContact").value.trim(),
-      status: document.getElementById("chStatus").value.trim() || "В работе",
-      response_or_metrics: document.getElementById("chMetrics").value.trim(),
-      reason_or_note: document.getElementById("chNote").value.trim(),
-    }),
-  });
-  document.getElementById("chTitle").value = "";
-  document.getElementById("chContact").value = "";
-  showToast("Строка добавлена в Master Excel");
-  refreshState();
+  if (!title) return showToast("Вкажіть назву");
+  try {
+    await api("/api/channels", {
+      method: "POST",
+      body: JSON.stringify({
+        channel: document.getElementById("chSelect").value,
+        title,
+        contact_or_url: document.getElementById("chContact").value.trim(),
+        status: document.getElementById("chStatus").value.trim() || "У роботі",
+        response_or_metrics: document.getElementById("chMetrics").value.trim(),
+        reason_or_note: document.getElementById("chNote").value.trim(),
+      }),
+    });
+    document.getElementById("chTitle").value = "";
+    document.getElementById("chContact").value = "";
+    showToast("Рядок додано до Excel");
+    refreshState();
+  } catch (e) { showToast(e.message); }
 }
 
 async function deleteChannelItem(id) {
-  await api(`/api/channels/${id}`, { method: "DELETE" });
-  refreshState();
+  try { await api(`/api/channels/${id}`, { method: "DELETE" }); refreshState(); }
+  catch (e) { showToast(e.message); }
 }
 
-// ==================== PORTALS & DISCOVERY ====================
+// ==================== МАЙДАНЧИКИ ТА ПОШУК ====================
 function renderPortalsTable() {
   const portals = appState.portals || [];
   const pubs = appState.publications || {};
@@ -862,9 +876,9 @@ function renderPortalsTable() {
   const filtered = portals.filter(p => {
     const pSt = pubs[p.id]?.status || "pending";
     if (q && !(p.name + " " + p.country + " " + p.submit_url + " " + p.method).toLowerCase().includes(q)) return false;
-    if (reg === "Испания" && p.region_group !== "Испания") return false;
-    if (reg === "Европа" && p.region_group !== "Европа") return false;
-    if (reg === "other" && (p.region_group === "Испания" || p.region_group === "Европа")) return false;
+    if (reg === "Іспанія" && p.region_group !== "Іспанія") return false;
+    if (reg === "Європа" && p.region_group !== "Європа") return false;
+    if (reg === "other" && (p.region_group === "Іспанія" || p.region_group === "Європа")) return false;
     if (cat !== "all" && p.category !== cat) return false;
     if (st !== "all" && pSt !== st) return false;
     return true;
@@ -879,7 +893,7 @@ function renderPortalsTable() {
         <td><strong>${idx + 1}</strong></td>
         <td>
           <strong>${esc(p.name)}</strong><br/>
-          <a href="${esc(pUrl)}" target="_blank" rel="noopener" style="font-size:11px;">${esc(p.submit_url.replace(/^https?:\/\//, "").slice(0, 32))} ↗</a>
+          <a href="${esc(pUrl)}" target="_blank" rel="noopener" style="font-size:11px;">${esc(p.submit_url.replace(/^https?:\/\//, "").slice(0, 32))}</a>
         </td>
         <td>
           <div style="font-weight:700;">${esc(p.country)} · <span style="color:var(--green-dark);">${esc(p.cost)}</span></div>
@@ -887,32 +901,34 @@ function renderPortalsTable() {
         </td>
         <td><span class="tag white">${esc(p.method)}</span><div class="muted">${esc((p.lang || "es").toUpperCase())}</div></td>
         <td>
-          <div class="muted">${esc(p.limitation || "Без ограничений")}</div>
-          ${p.replacement_name ? `<button class="btn btn-ghost btn-sm" style="margin-top:4px;" onclick="replacePortal(${jsAttr(p.id)})">⇄ ${esc(p.replacement_name)}</button>` : ""}
+          <div class="muted">${esc(p.limitation || "Без обмежень")}</div>
+          ${p.replacement_name ? `<button class="btn btn-ghost btn-sm" style="margin-top:4px;" onclick="replacePortal(${jsAttr(p.id)})">Замінити на ${esc(p.replacement_name)}</button>` : ""}
         </td>
         <td><span class="${sb.cls}">${esc(sb.label)}</span></td>
         <td>
           <div class="action-bar" style="gap:4px;flex-wrap:nowrap;">
-            <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(p.id)})" title="Запустить">▶</button>
-            <button class="btn btn-ghost btn-sm" onclick="deletePortal(${jsAttr(p.id)})" title="Удалить">✕</button>
+            <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(p.id)})" title="Запустити">Запуск</button>
+            <button class="btn btn-ghost btn-sm" onclick="deletePortal(${jsAttr(p.id)})" title="Видалити">✕</button>
           </div>
         </td>
       </tr>
     `;
-  }).join("") || `<tr><td colspan="7" class="muted">Площадки по фильтру не найдены</td></tr>`;
+  }).join("") || `<tr><td colspan="7" class="muted">Майданчиків за фільтром не знайдено</td></tr>`;
 }
 
 async function deletePortal(pid) {
-  await api(`/api/portals/${encodeURIComponent(pid)}`, { method: "DELETE" });
-  showToast("Площадка удалена из реестра");
-  refreshState();
+  try {
+    await api(`/api/portals/${encodeURIComponent(pid)}`, { method: "DELETE" });
+    showToast("Майданчик видалено з реєстру");
+    refreshState();
+  } catch (e) { showToast(e.message); }
 }
 
 let lastDiscovered = [];
 async function runDiscovery() {
   const btn = document.getElementById("discRunBtn");
   btn.disabled = true;
-  btn.textContent = "Поиск...";
+  btn.textContent = "Пошук...";
   try {
     const res = await api("/api/discovery", {
       method: "POST",
@@ -926,16 +942,16 @@ async function runDiscovery() {
     lastDiscovered = res.candidates || [];
     document.getElementById("discoveryResultsBody").innerHTML = lastDiscovered.map((c, idx) => `
       <tr>
-        <td><strong>${esc(c.name)}</strong><br/><a href="${esc(c.submit_url)}" target="_blank" rel="noopener" style="font-size:11.5px;">${esc(c.submit_url)} ↗</a></td>
+        <td><strong>${esc(c.name)}</strong><br/><a href="${esc(safeUrl(c.submit_url))}" target="_blank" rel="noopener" style="font-size:11.5px;">${esc(c.submit_url)}</a></td>
         <td>${esc(c.country)}<br/><span class="tag">${esc(c.category)}</span></td>
         <td><strong>${esc(c.cost)}</strong><div class="muted">${esc(c.terms)}</div></td>
         <td><span class="tag white">${esc(c.source || "Каталог")}</span>${c.http_status !== undefined ? `<div class="muted">HTTP: ${c.http_status || "timeout"}</div>` : ""}</td>
-        <td><button class="btn btn-sm" onclick="approveDiscovered(${idx})">+ В реестр</button></td>
+        <td><button class="btn btn-sm" onclick="approveDiscovered(${idx})">+ До реєстру</button></td>
       </tr>
-    `).join("") || `<tr><td colspan="5" class="muted">Новых площадок не найдено</td></tr>`;
-    showToast(`Найдено кандидатов: ${lastDiscovered.length}`);
+    `).join("") || `<tr><td colspan="5" class="muted">Нових майданчиків не знайдено</td></tr>`;
+    showToast(`Знайдено кандидатів: ${lastDiscovered.length}`);
   } catch (e) { showToast(e.message); }
-  finally { btn.disabled = false; btn.textContent = "Найти площадки"; }
+  finally { btn.disabled = false; btn.textContent = "Знайти майданчики"; }
 }
 
 async function approveDiscovered(idx) {
@@ -943,12 +959,12 @@ async function approveDiscovered(idx) {
   if (!item) return;
   try {
     await api("/api/portals", { method: "POST", body: JSON.stringify(item) });
-    showToast(`Добавлено в реестр: ${item.name}`);
+    showToast(`Додано до реєстру: ${item.name}`);
     refreshState();
   } catch (e) { showToast(e.message); }
 }
 
-// ==================== ERRORS & LOGS ====================
+// ==================== ПОМИЛКИ ТА ЛОГИ ====================
 function renderErrorsAndLogs() {
   const errs = appState.errors || [];
   const box = document.getElementById("errorsList");
@@ -964,24 +980,24 @@ function renderErrorsAndLogs() {
         <div class="muted" style="margin-top:4px;">URL: ${esc(e.page_url || "—")} ${e.dom_hints ? "• " + esc(e.dom_hints) : ""}</div>
       </div>
       <div class="action-bar">
-        ${e.screenshot_path ? `<button class="btn btn-ghost btn-sm" onclick="openScreenshotModal(${jsAttr(safeUrl(e.screenshot_path))})">Скриншот</button>` : ""}
-        <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(e.portal_id)})">↻ Повторить</button>
-        ${!e.resolved ? `<button class="btn btn-sm" onclick="markErrorResolved(${Number(e.id)})">✓ Решено</button>` : `<span class="tag solid">Решено</span>`}
+        ${e.screenshot_path ? `<button class="btn btn-ghost btn-sm" onclick="openScreenshotModal(${jsAttr(safeUrl(e.screenshot_path))})">Скріншот</button>` : ""}
+        <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(e.portal_id)})">Повторити</button>
+        ${!e.resolved ? `<button class="btn btn-sm" onclick="markErrorResolved(${Number(e.id)})">Вирішено</button>` : `<span class="tag solid">Вирішено</span>`}
       </div>
     </div>
-  `).join("") : `<div class="muted">Ошибок пока нет.</div>`;
+  `).join("") : `<div class="muted">Помилок поки немає.</div>`;
 
   const logs = appState.logs || [];
   document.getElementById("fullLogsBody").innerHTML = logs.map(l => `
     <tr><td class="muted" style="white-space:nowrap;">${formatTs(l.created_ts)}</td><td><strong>${esc(l.portal_name)}</strong></td><td><span class="tag ${l.level === "error" ? "dashed" : "white"}">${esc(l.level)}</span></td><td>${esc(l.message)}</td></tr>
-  `).join("") || `<tr><td colspan="4" class="muted">Журнал пуст</td></tr>`;
+  `).join("") || `<tr><td colspan="4" class="muted">Журнал порожній</td></tr>`;
 }
 
-async function markErrorResolved(id) { await api(`/api/errors/${id}/resolve`, { method: "POST" }); refreshState(); }
-async function clearErrors() { await api("/api/errors", { method: "DELETE" }); showToast("Журнал ошибок очищен"); refreshState(); }
-async function clearLogs() { await api("/api/logs", { method: "DELETE" }); showToast("Логи очищены"); refreshState(); }
+async function markErrorResolved(id) { try { await api(`/api/errors/${id}/resolve`, { method: "POST" }); refreshState(); } catch (e) { showToast(e.message); } }
+async function clearErrors() { try { await api("/api/errors", { method: "DELETE" }); showToast("Журнал помилок очищено"); refreshState(); } catch (e) { showToast(e.message); } }
+async function clearLogs() { try { await api("/api/logs", { method: "DELETE" }); showToast("Логи очищено"); refreshState(); } catch (e) { showToast(e.message); } }
 
-// ==================== ADAPTERS & EXPORTS ====================
+// ==================== АДАПТЕРИ ТА ЕКСПОРТ ====================
 function renderInspector() {
   const portals = appState.portals || [];
   const sel = document.getElementById("inspectorSelect");
@@ -1005,13 +1021,13 @@ async function addCustomPortal() {
   msg.textContent = "";
   let mapping = {};
   try { mapping = JSON.parse(document.getElementById("npMapping").value); }
-  catch { msg.textContent = "Ошибка в JSON маппинга"; return; }
+  catch { msg.textContent = "Помилка в JSON мапінгу"; return; }
   try {
     const res = await api("/api/portals", {
       method: "POST",
       body: JSON.stringify({
         name: document.getElementById("npName").value.trim(),
-        country: document.getElementById("npCountry").value.trim() || "Европа",
+        country: document.getElementById("npCountry").value.trim() || "Європа",
         category: document.getElementById("npCategory").value,
         method: document.getElementById("npMethod").value,
         submit_url: document.getElementById("npUrl").value.trim(),
@@ -1021,7 +1037,7 @@ async function addCustomPortal() {
     });
     document.getElementById("npName").value = "";
     document.getElementById("npUrl").value = "";
-    showToast(`Площадка «${res.portal.name}» добавлена!`);
+    showToast(`Майданчик «${res.portal.name}» додано`);
     refreshState();
   } catch (e) { msg.textContent = e.message; showToast(e.message); }
 }
@@ -1036,7 +1052,7 @@ function downloadPlaywrightScript() {
   window.location.href = `/api/export/playwright/${encodeURIComponent(pid)}.py?listing_id=${encodeURIComponent(activeListingId)}`;
 }
 
-// ==================== SETTINGS & BACKUP ====================
+// ==================== НАЛАШТУВАННЯ ТА БЕКАП ====================
 function hydrateSettings() {
   const s = appState?.settings || {};
   document.getElementById("sCdpUrl").value = s.cdp_url || "http://127.0.0.1:9222";
@@ -1045,8 +1061,8 @@ function hydrateSettings() {
   document.getElementById("sExcluded").value = s.excluded_keywords || "idealista,fotocasa";
   document.getElementById("sDryRun").checked = s.dry_run === "1";
   document.getElementById("sGeminiHint").textContent = s.gemini_api_key_set === "1"
-    ? "Ключ сохранён на сервере."
-    : "Ключ не задан — используется встроенный DOM-анализатор и Content Studio без API.";
+    ? "Ключ збережено на сервері."
+    : "Ключ не задано — використовується вбудований DOM-аналізатор і Content Studio без API.";
 }
 
 async function saveSettings() {
@@ -1063,7 +1079,7 @@ async function saveSettings() {
       }),
     });
     document.getElementById("sGeminiKey").value = "";
-    showToast("Настройки сохранены");
+    showToast("Налаштування збережено");
     await refreshState(false);
     hydrateSettings();
   } catch (e) { showToast(e.message); }
@@ -1078,24 +1094,23 @@ async function restoreBackup(event) {
     const text = await file.text();
     const snap = JSON.parse(text);
     const res = await api("/api/backup/import", { method: "POST", body: JSON.stringify(snap) });
-    showToast(`Восстановлено: объектов ${res.restored.listings}, публикаций ${res.restored.publications}`);
+    showToast(`Відновлено: об'єктів ${res.restored.listings}, публікацій ${res.restored.publications}`);
     refreshState(true);
-  } catch (e) { showToast("Ошибка восстановления: " + e.message); }
+  } catch (e) { showToast("Помилка відновлення: " + e.message); }
   event.target.value = "";
 }
 
-// ==================== MODAL ====================
+// ==================== МОДАЛКА ====================
 function openScreenshotModal(url) {
-  document.getElementById("modalTitle").textContent = "Скриншот из Playwright";
+  document.getElementById("modalTitle").textContent = "Скріншот із Playwright";
   document.getElementById("modalBody").innerHTML = `<img src="${esc(url)}" style="width:100%;border-radius:10px;border:1px solid var(--green-border);" />`;
   document.getElementById("modalBackdrop").classList.remove("hidden");
 }
 
 function closeModal() { document.getElementById("modalBackdrop").classList.add("hidden"); }
 
-// ==================== INIT (RESTORE SAVED PAGE & MODE ACROSS F5) ====================
+// ==================== ІНІЦІАЛІЗАЦІЯ ====================
 document.addEventListener("DOMContentLoaded", () => {
-  // Restore saved run mode
   const savedMode = localStorage.getItem("vl_run_mode");
   if (savedMode && document.getElementById("runTargetMode")) {
     document.getElementById("runTargetMode").value = savedMode;
@@ -1103,19 +1118,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const savedSub = localStorage.getItem("vl_portals_subtab");
   if (savedSub) switchPortalsSubTab(savedSub);
 
-  // Disable browser address/autofill popups across all app inputs
   document.querySelectorAll("input, textarea").forEach(el => {
     if (!el.getAttribute("autocomplete")) el.setAttribute("autocomplete", "off");
   });
 
-  // Protect ALL Card inputs from being overwritten by background polling
   const cardPage = document.getElementById("page-card");
   if (cardPage) {
     cardPage.addEventListener("input", () => setCardDirty(true));
     cardPage.addEventListener("change", () => setCardDirty(true));
   }
 
-  // Drag & Drop for Photos
   const dz = document.getElementById("photoDropZone");
   if (dz) {
     dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("dragover"); });

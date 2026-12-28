@@ -118,7 +118,7 @@ def test_02_universal_listing_crud_real_photo_upload_and_rich_translation(live_s
     r_tr = httpx.post(f"{live_server}/api/listings/{item_id}/translate", timeout=15)
     assert r_tr.status_code == 200
     texts = r_tr.json()["listing"]["texts"]
-    for lang in ("es", "en", "de", "fr", "ru"):
+    for lang in ("uk", "es", "en", "de", "fr"):
         assert len(texts[lang]["description"]) > 60
 
 
@@ -161,7 +161,7 @@ def test_04_real_deduplication_skips_already_submitted(live_server: str):
     for item in r.json()["results"]:
         assert item["attempts"] == 1
     logs = httpx.get(f"{live_server}/api/state?listing_id=item-alicante-01", timeout=10).json()["logs"]
-    assert any("дедупликация" in l["message"].lower() for l in logs)
+    assert any("дедуплікац" in l["message"].lower() for l in logs)
 
 
 def test_05_real_playwright_detects_captcha_sms_and_validation_errors(live_server: str):
@@ -251,7 +251,7 @@ def test_10_random_spain_apartment_and_marketing_kit(live_server: str):
     assert r.status_code == 200
     item = r.json()["listing"]
     assert len(item["photos"]) == 3
-    assert "EUR/m²" in item["texts"]["es"]["description"] or "EUR/м²" in item["texts"]["ru"]["description"]
+    assert "EUR/m²" in item["texts"]["es"]["description"] or "EUR/м²" in item["texts"]["uk"]["description"]
     # Confirm real PNG photo on disk served via HTTP
     r_img = httpx.get(f"{live_server}{item['photos'][0]['url']}", timeout=5)
     assert r_img.status_code == 200
@@ -322,7 +322,7 @@ def test_11_accounts_vault_cookies_and_warning_autopause(live_server: str):
 def test_12_master_xlsx_6_tabs_and_interim_reports(live_server: str):
     r_rep = httpx.post(
         f"{live_server}/api/reports",
-        json={"report_label": "Отчёт +2ч", "done_summary": "Прогон 30 площадок", "result_summary": "Успешно", "in_progress": "Соцсети"},
+        json={"report_label": "Звіт +2год", "done_summary": "Прогін 30 майданчиків", "result_summary": "Успішно", "in_progress": "Соцмережі"},
         timeout=5,
     )
     assert r_rep.status_code == 200
@@ -334,12 +334,12 @@ def test_12_master_xlsx_6_tabs_and_interim_reports(live_server: str):
 
     with zipfile.ZipFile(io.BytesIO(r_xlsx.content)) as zf:
         wb_xml = zf.read("xl/workbook.xml").decode("utf-8")
-        for sheet_name in ("WhatsApp", "Facebook", "Сайты недвижимости", "Социальные сети", "Промежуточные отчёты", "Состояние аккаунтов"):
+        for sheet_name in ("WhatsApp", "Facebook", "Сайти нерухомості", "Соціальні мережі", "Проміжні звіти", "Стан акаунтів"):
             assert sheet_name in wb_xml
         sheet3 = zf.read("xl/worksheets/sheet3.xml").decode("utf-8")
         assert "Pisos.com" in sheet3
         sheet5 = zf.read("xl/worksheets/sheet5.xml").decode("utf-8")
-        assert "Отчёт +2ч" in sheet5
+        assert "Звіт +2год" in sheet5
 
     httpx.delete(f"{live_server}/api/reports/{rep_id}", timeout=5)
 

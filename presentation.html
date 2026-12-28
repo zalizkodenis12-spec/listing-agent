@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="uk">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>VerdeList AI — Презентация на реальных данных</title>
+  <title>VerdeList AI — Жива презентація на реальних даних</title>
   <style>
     :root {
       --green: #32C973;
@@ -84,183 +84,183 @@
 </head>
 <body>
   <header class="deck-bar">
-    <div class="brand"><span class="mark">V</span> VerdeList AI · Живая презентация</div>
+    <div class="brand"><span class="mark">V</span> VerdeList AI · Жива презентація</div>
     <div class="bar-actions">
       <button class="btn ghost" onclick="prevSlide()">Назад</button>
       <span id="slideCounter" style="font-size:13px;font-weight:700;color:var(--green-dark);min-width:60px;text-align:center;">1 / 8</span>
-      <button class="btn ghost" onclick="nextSlide()">Далее</button>
-      <button class="btn ghost" onclick="window.print()">Сохранить PDF</button>
-      <a class="btn" href="/">Открыть систему</a>
+      <button class="btn ghost" onclick="nextSlide()">Далі</button>
+      <button class="btn ghost" onclick="window.print()">Зберегти PDF</button>
+      <a class="btn" href="/">Відкрити систему</a>
     </div>
   </header>
 
   <main class="stage">
-    <!-- SLIDE 1: LIVE OVERVIEW -->
+    <!-- SLIDE 1 -->
     <section class="slide active">
       <div>
-        <div class="kicker">VerdeList AI · Автоматизация размещения объявлений</div>
-        <h1>Единая система размещения объектов на 30+ площадках Европы</h1>
-        <p class="lead" id="pActiveListingSummary">Загрузка актуальных данных из базы...</p>
+        <div class="kicker">VerdeList AI · Автоматизація розміщення оголошень</div>
+        <h1>Єдина система розміщення об'єктів на 30+ майданчиках Європи</h1>
+        <p class="lead" id="pActiveListingSummary">Завантаження актуальних даних із бази...</p>
       </div>
       <div class="grid-4">
-        <div class="metric"><div class="num" id="mPortals">—</div><div class="lbl">Площадок в реестре<br/>(без Idealista и Fotocasa)</div></div>
-        <div class="metric"><div class="num" id="mPublished">—</div><div class="lbl">Опубликовано<br/>фактически</div></div>
-        <div class="metric"><div class="num" id="mModeration">—</div><div class="lbl">На модерации<br/>подтверждено</div></div>
-        <div class="metric"><div class="num" id="mAccounts">—</div><div class="lbl">Подключённых<br/>аккаунтов</div></div>
+        <div class="metric"><div class="num" id="mPortals">—</div><div class="lbl">Майданчиків у реєстрі<br/>(без Idealista та Fotocasa)</div></div>
+        <div class="metric"><div class="num" id="mPublished">—</div><div class="lbl">Опубліковано<br/>фактично</div></div>
+        <div class="metric"><div class="num" id="mModeration">—</div><div class="lbl">На модерації<br/>підтверджено</div></div>
+        <div class="metric"><div class="num" id="mAccounts">—</div><div class="lbl">Підключених<br/>акаунтів</div></div>
       </div>
-      <div class="slide-foot"><span>Все цифры подтягиваются в реальном времени из SQLite (/api/state)</span><span>Слайд 1 / 8</span></div>
+      <div class="slide-foot"><span>Усі цифри підтягуються в реальному часі з SQLite (/api/state)</span><span>Слайд 1 / 8</span></div>
     </section>
 
-    <!-- SLIDE 2: LIVE ACTIVE OBJECT -->
+    <!-- SLIDE 2 -->
     <section class="slide">
       <div>
-        <div class="kicker">Активная карточка в системе</div>
-        <h2 id="s2Title">Активный объект</h2>
+        <div class="kicker">Активна картка в системі</div>
+        <h2 id="s2Title">Активний об'єкт</h2>
         <p class="lead" id="s2Meta"></p>
       </div>
       <div class="grid-2">
         <div class="box">
-          <strong>Характеристики и параметры</strong>
+          <strong>Характеристики та параметри</strong>
           <ul id="s2Specs"></ul>
         </div>
         <div class="box">
-          <strong>Контент и мультиязычность</strong>
+          <strong>Контент і багатомовність</strong>
           <p id="s2Desc"></p>
         </div>
       </div>
-      <div class="slide-foot"><span>Данные загружены напрямую из активной карточки объекта</span><span>Слайд 2 / 8</span></div>
+      <div class="slide-foot"><span>Дані завантажено напряму з активної картки об'єкта</span><span>Слайд 2 / 8</span></div>
     </section>
 
-    <!-- SLIDE 3: LIVE 30-PORTAL REGISTRY BREAKDOWN -->
+    <!-- SLIDE 3 -->
     <section class="slide">
       <div>
-        <div class="kicker">Реестр площадок (Испания и Европа)</div>
-        <h2>Актуальные результаты размещения по площадкам</h2>
-        <p class="lead">Idealista и Fotocasa программно исключены. Ниже показан фактический срез из базы.</p>
+        <div class="kicker">Реєстр майданчиків (Іспанія та Європа)</div>
+        <h2>Актуальні результати розміщення по майданчиках</h2>
+        <p class="lead">Idealista та Fotocasa програмно виключені. Нижче наведено фактичний зріз із бази.</p>
       </div>
       <div style="overflow:auto;max-height:330px;border:1px solid var(--green-border);border-radius:12px;">
         <table>
-          <thead><tr><th>#</th><th>Площадка</th><th>Страна</th><th>Способ</th><th>Статус</th><th>Подтверждение</th></tr></thead>
+          <thead><tr><th>#</th><th>Майданчик</th><th>Країна</th><th>Спосіб</th><th>Статус</th><th>Підтвердження</th></tr></thead>
           <tbody id="s3Table"></tbody>
         </table>
       </div>
-      <div class="slide-foot"><span>Полный реестр доступен в системе и в 6-вкладочном Excel (.xlsx)</span><span>Слайд 3 / 8</span></div>
+      <div class="slide-foot"><span>Повний реєстр доступний у системі та у 6-вкладочному Excel (.xlsx)</span><span>Слайд 3 / 8</span></div>
     </section>
 
-    <!-- SLIDE 4: ARCHITECTURE (80% CORE / 20% ADAPTER) -->
+    <!-- SLIDE 4 -->
     <section class="slide">
       <div>
-        <div class="kicker">Архитектура решения</div>
-        <h2>Общее ядро (80%) и подключаемые адаптеры сайтов (20%)</h2>
-        <p class="lead">Новые площадки добавляются через JSON-маппинг полей или контролируемый AI-поиск без правки кода ядра.</p>
+        <div class="kicker">Архітектура рішення</div>
+        <h2>Спільне ядро (80%) і підключувані адаптери сайтів (20%)</h2>
+        <p class="lead">Нові майданчики додаються через JSON-мапінг полів або контрольований AI-пошук без редагування коду ядра.</p>
       </div>
       <div class="grid-2">
         <div class="box">
-          <strong>Общие шаги ядра (едины для всех сайтов)</strong>
+          <strong>Спільні кроки ядра (єдині для всіх сайтів)</strong>
           <ul>
-            <li>Универсальная карточка (недвижимость, товары, услуги) и локальные фото</li>
-            <li>Дедупликация в SQLite по ключу объекта и ID площадки</li>
-            <li>Контроль бюджета и согласования платных размещений</li>
-            <li>Пауза автоматизации при предупреждениях аккаунта</li>
-            <li>AI DOM/Vision анализатор форм в одном окне Chrome / Playwright</li>
+            <li>Універсальна картка (нерухомість, товари, послуги) та локальні фото</li>
+            <li>Дедуплікація в SQLite за ключем об'єкта та ID майданчика</li>
+            <li>Контроль бюджету та погодження платних розміщень</li>
+            <li>Пауза автоматизації при попередженнях акаунта</li>
+            <li>AI DOM/Vision аналізатор форм в одному вікні Chrome / Playwright</li>
           </ul>
         </div>
         <div class="box">
-          <strong>Специфика конкретной площадки</strong>
+          <strong>Специфіка конкретного майданчика</strong>
           <ul>
-            <li>URL подачи и канал интеграции (Playwright Form, Kyero v3 XML, OpenImmo XML, API)</li>
-            <li>Маппинг полей, дерево категорий, язык (ES/EN/DE/FR/RU) и лимит фото</li>
-            <li>Привязка аккаунта (Chrome CDP, Cookies JSON, API-токен)</li>
-            <li>Резервная замена при антибот-ограничениях площадки</li>
+            <li>URL подачі та канал інтеграції (Playwright Form, Kyero v3 XML, OpenImmo XML, API)</li>
+            <li>Мапінг полів, дерево категорій, мова (UK/ES/EN/DE/FR) і ліміт фото</li>
+            <li>Прив'язка акаунта (Chrome CDP, Cookies JSON, API-токен)</li>
+            <li>Резервна заміна при антибот-обмеженнях майданчика</li>
           </ul>
         </div>
       </div>
       <div class="slide-foot"><span>FastAPI + SQLite WAL + Playwright + AI Vision/DOM</span><span>Слайд 4 / 8</span></div>
     </section>
 
-    <!-- SLIDE 5: LIVE PLAYWRIGHT SCREENSHOT & EVIDENCE -->
+    <!-- SLIDE 5 -->
     <section class="slide">
       <div>
-        <div class="kicker">Фактическое подтверждение работы Playwright</div>
-        <h2>Последний живой скриншот и лог агента</h2>
-        <p class="lead" id="s5Summary">Ожидание данных последнего запуска...</p>
+        <div class="kicker">Фактичне підтвердження роботи Playwright</div>
+        <h2>Останній живий скріншот і журнал агента</h2>
+        <p class="lead" id="s5Summary">Очікування даних останнього запуску...</p>
       </div>
       <div class="grid-2">
         <div class="box" id="s5ShotBox" style="display:flex;align-items:center;justify-content:center;min-height:240px;">
-          <p>Запустите агента в системе, чтобы здесь отобразился реальный скриншот из Playwright.</p>
+          <p>Запустіть агента в системі, щоб тут з'явився реальний скріншот із Playwright.</p>
         </div>
         <div class="box">
-          <strong>Последние реальные события журнала</strong>
+          <strong>Останні реальні події журналу</strong>
           <ul id="s5Logs"></ul>
         </div>
       </div>
-      <div class="slide-foot"><span>Каждый запуск сохраняет PNG-скриншот и запись в журнал</span><span>Слайд 5 / 8</span></div>
+      <div class="slide-foot"><span>Кожен запуск зберігає PNG-скріншот і запис у журнал</span><span>Слайд 5 / 8</span></div>
     </section>
 
-    <!-- SLIDE 6: ERRORS & ACCOUNT HEALTH -->
+    <!-- SLIDE 6 -->
     <section class="slide">
       <div>
-        <div class="kicker">Надёжность и контроль рисков</div>
-        <h2>Реальные аккаунты и журнал ошибок</h2>
-        <p class="lead">Ошибки валидации, CAPTCHA и SMS-проверки фиксируются отдельно, без обхода защит.</p>
+        <div class="kicker">Надійність і контроль ризиків</div>
+        <h2>Реальні акаунти та журнал помилок</h2>
+        <p class="lead">Помилки валідації, CAPTCHA та SMS-перевірки фіксуються окремо, без обходу захистів.</p>
       </div>
       <div class="grid-2">
         <div class="box">
-          <strong>Подключённые аккаунты</strong>
+          <strong>Підключені акаунти</strong>
           <ul id="s6Accounts"></ul>
         </div>
         <div class="box">
-          <strong>Зафиксированные ошибки и ограничения</strong>
+          <strong>Зафіксовані помилки та обмеження</strong>
           <ul id="s6Errors"></ul>
         </div>
       </div>
-      <div class="slide-foot"><span>Автопауза включается автоматически при статусе «Предупреждение» или «Бан»</span><span>Слайд 6 / 8</span></div>
+      <div class="slide-foot"><span>Автопауза вмикається автоматично при статусі «Попередження» або «Бан»</span><span>Слайд 6 / 8</span></div>
     </section>
 
-    <!-- SLIDE 7: UNIVERSAL SCALE & EXPORTS -->
+    <!-- SLIDE 7 -->
     <section class="slide">
       <div>
-        <div class="kicker">Масштабирование и каналы</div>
-        <h2>Работа за пределами Испании и готовые выгрузки</h2>
-        <p class="lead">Агент поддерживает любые товары, страны и контролируемый поиск новых площадок.</p>
+        <div class="kicker">Масштабування та канали</div>
+        <h2>Робота за межами Іспанії та готові вивантаження</h2>
+        <p class="lead">Агент підтримує будь-які товари, країни та контрольований пошук нових майданчиків.</p>
       </div>
       <div class="grid-3">
-        <div class="box"><strong>Контролируемый поиск</strong><p>Поиск площадок под любую нишу и страны с фильтром исключений и ручным одобрением.</p></div>
-        <div class="box"><strong>XML и API синдикация</strong><p>Генерация валидных фидов Kyero v3 XML и OpenImmo XML для автоматического импорта порталами.</p></div>
-        <div class="box"><strong>Единый Excel (.xlsx)</strong><p>Выгрузка 6 вкладок (WhatsApp, Facebook, Сайты недвижимости, Соцсети, Отчёты, Аккаунты) в 1 клик.</p></div>
+        <div class="box"><strong>Контрольований пошук</strong><p>Пошук майданчиків під будь-яку нішу та країни з фільтром винятків і ручним схваленням.</p></div>
+        <div class="box"><strong>XML та API синдикація</strong><p>Генерація валідних фідів Kyero v3 XML та OpenImmo XML для автоматичного імпорту порталами.</p></div>
+        <div class="box"><strong>Єдиний Excel (.xlsx)</strong><p>Вивантаження 6 вкладок (WhatsApp, Facebook, Сайти нерухомості, Соцмережі, Звіти, Акаунти) в 1 клік.</p></div>
       </div>
-      <div class="slide-foot"><span>Экспорт доступен прямо из интерфейса в форматах XLSX, CSV, JSON, XML и Python</span><span>Слайд 7 / 8</span></div>
+      <div class="slide-foot"><span>Експорт доступний прямо з інтерфейсу у форматах XLSX, CSV, JSON, XML та Python</span><span>Слайд 7 / 8</span></div>
     </section>
 
-    <!-- SLIDE 8: HOW TO RUN WITH A NEW OBJECT -->
+    <!-- SLIDE 8 -->
     <section class="slide">
       <div>
-        <div class="kicker">Инструкция эксплуатации</div>
-        <h2>Как запустить агента с новым объектом или товаром</h2>
-        <p class="lead">Полный цикл для нового объявления занимает 2 минуты без участия разработчика.</p>
+        <div class="kicker">Інструкція експлуатації</div>
+        <h2>Як запустити агента з новим об'єктом або товаром</h2>
+        <p class="lead">Повний цикл для нового оголошення займає 2 хвилини без участі розробника.</p>
       </div>
       <div class="grid-2">
         <div class="box">
-          <strong>Пошаговый запуск</strong>
+          <strong>Покроковий запуск</strong>
           <ul>
-            <li>1. Создайте новую карточку во вкладке «Карточка и контент»</li>
-            <li>2. Загрузите фотографии, укажите цену, параметры и контакты</li>
-            <li>3. Нажмите «Сгенерировать 5 языков» и отметьте бюджет платных площадок</li>
-            <li>4. Нажмите «Запустить агента» на панели управления</li>
-            <li>5. Повторный запуск автоматически пропустит уже поданные площадки</li>
+            <li>1. Створіть нову картку у вкладці «Картка і контент»</li>
+            <li>2. Завантажте фотографії, вкажіть ціну, параметри та контакти</li>
+            <li>3. Натисніть «Згенерувати 5 мов» і відмітьте бюджет платних сайтів</li>
+            <li>4. Натисніть «Запустити агента» на панелі керування</li>
+            <li>5. Повторний запуск автоматично пропустить уже подані майданчики</li>
           </ul>
         </div>
         <div class="box">
-          <strong>Контроль и отчётность</strong>
+          <strong>Контроль і звітність</strong>
           <ul>
-            <li>Все статусы и скриншоты сохраняются в базе данных</li>
-            <li>Ошибки и ограничения доступны во вкладке «Ошибки и логи»</li>
-            <li>Проблемные площадки заменяются в 1 клик из резервного пула</li>
-            <li>Полный бэкап базы и выгрузка Excel доступны в любой момент</li>
+            <li>Усі статуси та скріншоти зберігаються в базі даних</li>
+            <li>Помилки та обмеження доступні у вкладці «Помилки і логи»</li>
+            <li>Проблемні майданчики замінюються в 1 клік із резервного пулу</li>
+            <li>Повний бекап бази та вивантаження Excel доступні в будь-який момент</li>
           </ul>
         </div>
       </div>
-      <div class="slide-foot"><span>VerdeList AI · Готово к демонстрации</span><span>Слайд 8 / 8</span></div>
+      <div class="slide-foot"><span>VerdeList AI · Готово до демонстрації</span><span>Слайд 8 / 8</span></div>
     </section>
   </main>
 
@@ -310,37 +310,37 @@
 
         if (listing) {
           document.getElementById('pActiveListingSummary').textContent =
-            `Активный объект: ${listing.name} (${Number(listing.price).toLocaleString('ru-RU')} ${listing.currency}, ${listing.city}, ${listing.country}). Фотографий: ${(listing.photos || []).length}.`;
+            `Активний об'єкт: ${listing.name} (${Number(listing.price).toLocaleString('uk-UA')} ${listing.currency}, ${listing.city}, ${listing.country}). Фотографій: ${(listing.photos || []).length}.`;
           document.getElementById('s2Title').textContent = listing.name;
           document.getElementById('s2Meta').textContent =
-            `${listing.city}, ${listing.province || listing.country} • Цена: ${Number(listing.price).toLocaleString('ru-RU')} ${listing.currency} • Ключ дедупликации: ${listing.fingerprint}`;
+            `${listing.city}, ${listing.province || listing.country} • Ціна: ${Number(listing.price).toLocaleString('uk-UA')} ${listing.currency} • Ключ дедуплікації: ${listing.fingerprint}`;
           const specs = Object.entries(listing.specs || {});
           document.getElementById('s2Specs').innerHTML = specs.length
             ? specs.map(([k, v]) => `<li><b>${esc(k)}:</b> ${esc(v)}</li>`).join('')
-            : '<li>Характеристики не заполнены</li>';
-          const desc = (listing.texts?.ru?.description || listing.texts?.es?.description || listing.texts?.en?.description || 'Описание не заполнено');
+            : '<li>Характеристики не заповнені</li>';
+          const desc = (listing.texts?.uk?.description || listing.texts?.es?.description || listing.texts?.en?.description || 'Опис не заповнено');
           document.getElementById('s2Desc').textContent = desc.slice(0, 520);
         }
 
-        const stMap = { published: 'Опубликовано', moderation: 'На модерации', owner_action: 'Действие владельца', error: 'Ошибка' };
+        const stMap = { published: 'Опубліковано', moderation: 'На модерації', owner_action: 'Дія власника', error: 'Помилка' };
         document.getElementById('s3Table').innerHTML = portals.slice(0, 15).map((p, i) => {
           const pub = pubs[p.id];
-          return `<tr><td>${i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.country)}</td><td>${esc(p.method)}</td><td>${esc(stMap[pub?.status] || 'Ожидает')}</td><td>${esc(pub?.confirmation_id || '—')}</td></tr>`;
+          return `<tr><td>${i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.country)}</td><td>${esc(p.method)}</td><td>${esc(stMap[pub?.status] || 'Очікує')}</td><td>${esc(pub?.confirmation_id || '—')}</td></tr>`;
         }).join('');
 
-        document.getElementById('s5Summary').textContent = live.last_ai_summary || 'Последний запуск ещё не выполнялся — запустите агента в системе для живого скриншота.';
+        document.getElementById('s5Summary').textContent = live.last_ai_summary || 'Останній запуск ще не виконувався — запустіть агента в системі для живого скріншота.';
         if (live.last_screenshot_url) {
-          document.getElementById('s5ShotBox').innerHTML = `<img class="shot-img" src="${esc(live.last_screenshot_url)}" alt="Live Playwright Screenshot" />`;
+          document.getElementById('s5ShotBox').innerHTML = `<img class="shot-img" src="${esc(live.last_screenshot_url)}" alt="Живий скріншот Playwright" />`;
         }
-        document.getElementById('s5Logs').innerHTML = logs.slice(0, 7).map(l => `<li><b>${esc(l.portal_name)}:</b> ${esc(l.message)}</li>`).join('') || '<li>Журнал пока пуст</li>';
+        document.getElementById('s5Logs').innerHTML = logs.slice(0, 7).map(l => `<li><b>${esc(l.portal_name)}:</b> ${esc(l.message)}</li>`).join('') || '<li>Журнал поки порожній</li>';
 
         document.getElementById('s6Accounts').innerHTML = accounts.length
           ? accounts.slice(0, 8).map(a => `<li><b>${esc(a.platform_name)}</b> (${esc(a.auth_type)}) — статус: ${esc(a.health_status)}</li>`).join('')
-          : '<li>Подключённых аккаунтов пока нет (добавляются во вкладке «Аккаунты и отчёты»).</li>';
+          : '<li>Підключених акаунтів поки немає (додаються у вкладці «Акаунти і звіти»).</li>';
 
         document.getElementById('s6Errors').innerHTML = errors.length
           ? errors.slice(0, 7).map(e => `<li><b>${esc(e.portal_name)} [${esc(e.error_code)}]:</b> ${esc(e.message)}</li>`).join('')
-          : '<li>Зафиксированных ошибок нет.</li>';
+          : '<li>Зафіксованих помилок немає.</li>';
       } catch (e) {
         console.error(e);
       }

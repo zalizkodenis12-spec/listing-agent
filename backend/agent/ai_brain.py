@@ -15,7 +15,7 @@ from ..config import GEMINI_API_KEY, GEMINI_MODEL
 
 def pick_listing_text(listing: dict[str, Any], lang: str = "es") -> tuple[str, str]:
     texts = listing.get("texts") or {}
-    block = texts.get(lang) or texts.get("en") or texts.get("es") or texts.get("ru") or {}
+    block = texts.get(lang) or texts.get("en") or texts.get("es") or texts.get("uk") or {}
     title = str(block.get("title") or listing.get("name") or "").strip()
     desc = str(block.get("description") or "").strip()
     if not desc:
@@ -102,7 +102,7 @@ _FIELD_RULES: list[tuple[str, tuple[str, ...]]] = [
     ("province", ("province", "provincia", "region", "регион", "область", "bundesland")),
     ("city", ("city", "town", "ciudad", "poblacion", "localidad", "ort", "citta", "город", "місто", "locality")),
     ("district", ("district", "address", "direccion", "dirección", "street", "calle", "район", "адрес", "адреса", "zona")),
-    ("area", ("area", "surface", "superficie", "metros", "m2", "sqm", "wohnflaeche", "площадь", "площа", "size", "mq")),
+    ("area", ("area", "surface", "superficie", "metros", "m2", "sqm", "wohnflaeche", "площа", "площадь", "size", "mq")),
     ("floor", ("floor", "planta", "этаж", "поверх", "etage")),
     ("year", ("year", "baujahr", "год", "рік")),
     ("energy", ("energy", "energ", "cee", "epc", "dpe", "энерго")),
@@ -167,7 +167,7 @@ def plan_dom_actions_deterministic(
     if gates.get("has_captcha"):
         return {
             "status": "owner_action",
-            "reason": "На странице обнаружена CAPTCHA / антибот-проверка — требуется подтверждение владельца в открытом окне Chrome.",
+            "reason": "На сторінці виявлено CAPTCHA / антибот-перевірку — потрібне підтвердження власника у відкритому вікні Chrome.",
             "actions": [],
             "submit_element_id": None,
             "file_element_id": None,
@@ -175,7 +175,7 @@ def plan_dom_actions_deterministic(
     if gates.get("has_login_wall"):
         return {
             "status": "owner_action",
-            "reason": "Площадка требует вход в аккаунт (форма авторизации). Войдите 1 раз в окне Chrome CDP и повторите запуск.",
+            "reason": "Майданчик вимагає вхід в акаунт (форма авторизації). Увійдіть 1 раз у вікні Chrome CDP або додайте Cookies і повторіть запуск.",
             "actions": [],
             "submit_element_id": None,
             "file_element_id": None,
@@ -183,7 +183,7 @@ def plan_dom_actions_deterministic(
     if gates.get("has_sms_gate"):
         return {
             "status": "owner_action",
-            "reason": "Требуется SMS / 2FA подтверждение номера владельцем.",
+            "reason": "Потрібне SMS / 2FA підтвердження номера власником.",
             "actions": [],
             "submit_element_id": None,
             "file_element_id": None,
@@ -286,9 +286,9 @@ def plan_dom_actions_deterministic(
                 break
 
     summary = (
-        f"DOM-анализ: найдено {len(elements)} элементов, сопоставлено {len(actions)} полей"
-        + (", найдена загрузка фото" if file_el_id else "")
-        + (", найдена кнопка отправки" if submit_el_id else "")
+        f"DOM-аналіз: знайдено {len(elements)} елементів, зіставлено {len(actions)} полів"
+        + (", знайдено завантаження фото" if file_el_id else "")
+        + (", знайдено кнопку відправки" if submit_el_id else "")
     )
     return {
         "status": "ready" if (actions or file_el_id) else "no_form",

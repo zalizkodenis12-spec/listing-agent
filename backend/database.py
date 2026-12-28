@@ -49,7 +49,7 @@ def init_db() -> None:
                 active_listing_id TEXT NOT NULL DEFAULT '',
                 last_portal TEXT NOT NULL DEFAULT '',
                 last_step INTEGER NOT NULL DEFAULT -1,
-                last_step_text TEXT NOT NULL DEFAULT 'Ожидание запуска',
+                last_step_text TEXT NOT NULL DEFAULT 'Очікування запуску',
                 processed INTEGER NOT NULL DEFAULT 0,
                 total INTEGER NOT NULL DEFAULT 0,
                 last_screenshot_url TEXT NOT NULL DEFAULT '',
@@ -88,12 +88,12 @@ def init_db() -> None:
                 sort_order INTEGER NOT NULL DEFAULT 100,
                 name TEXT NOT NULL,
                 country TEXT NOT NULL,
-                region_group TEXT NOT NULL DEFAULT 'Европа',
+                region_group TEXT NOT NULL DEFAULT 'Європа',
                 niche TEXT NOT NULL DEFAULT 'real_estate',
                 category TEXT NOT NULL,
                 submit_url TEXT NOT NULL,
                 terms TEXT NOT NULL DEFAULT '',
-                cost TEXT NOT NULL DEFAULT 'Бесплатно',
+                cost TEXT NOT NULL DEFAULT 'Безкоштовно',
                 is_paid INTEGER NOT NULL DEFAULT 0,
                 estimated_cost_eur REAL NOT NULL DEFAULT 0,
                 method TEXT NOT NULL DEFAULT 'Playwright Form',
@@ -134,7 +134,7 @@ def init_db() -> None:
                 api_token TEXT NOT NULL DEFAULT '',
                 session_file TEXT NOT NULL DEFAULT '',
                 health_status TEXT NOT NULL DEFAULT 'active',
-                restrictions_note TEXT NOT NULL DEFAULT 'Ограничений не обнаружено',
+                restrictions_note TEXT NOT NULL DEFAULT 'Обмежень не виявлено',
                 last_checked_ts INTEGER NOT NULL DEFAULT 0,
                 updated_ts INTEGER NOT NULL DEFAULT 0
             );
@@ -154,7 +154,7 @@ def init_db() -> None:
                 channel TEXT NOT NULL,
                 title TEXT NOT NULL,
                 contact_or_url TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'В работе',
+                status TEXT NOT NULL DEFAULT 'У роботі',
                 action_dt TEXT NOT NULL DEFAULT '',
                 response_or_metrics TEXT NOT NULL DEFAULT '',
                 reason_or_note TEXT NOT NULL DEFAULT '',
@@ -233,12 +233,12 @@ def _insert_portal_row(conn: sqlite3.Connection, p: dict[str, Any], sort_order: 
             sort_order,
             p["name"],
             p["country"],
-            p.get("region_group", "Европа"),
+            p.get("region_group", "Європа"),
             p.get("niche", "real_estate"),
-            p.get("category", "Портал недвижимости"),
+            p.get("category", "Портал нерухомості"),
             p["submit_url"],
             p.get("terms", ""),
-            p.get("cost", "Бесплатно"),
+            p.get("cost", "Безкоштовно"),
             1 if p.get("is_paid") else 0,
             float(p.get("estimated_cost_eur", 0) or 0),
             p.get("method", "Playwright Form"),
@@ -287,7 +287,7 @@ def _upsert_listing_row(conn: sqlite3.Connection, item: dict[str, Any], ts: int)
         (
             item["id"],
             item.get("item_type", "real_estate"),
-            item.get("name", "Объявление"),
+            item.get("name", "Оголошення"),
             float(item.get("price", 0) or 0),
             item.get("currency", "EUR"),
             item.get("country", "Spain"),
@@ -382,7 +382,7 @@ def save_run_state(
                 active_listing_id if active_listing_id is not None else cur.get("active_listing_id", ""),
                 last_portal if last_portal is not None else cur.get("last_portal", ""),
                 last_step if last_step is not None else cur.get("last_step", -1),
-                last_step_text if last_step_text is not None else cur.get("last_step_text", "Ожидание запуска"),
+                last_step_text if last_step_text is not None else cur.get("last_step_text", "Очікування запуску"),
                 processed if processed is not None else cur.get("processed", 0),
                 total if total is not None else cur.get("total", 0),
                 last_screenshot_url if last_screenshot_url is not None else cur.get("last_screenshot_url", ""),
@@ -634,7 +634,7 @@ def upsert_account(payload: dict[str, Any]) -> dict[str, Any]:
             """,
             (
                 aid,
-                str(payload.get("platform_name") or "Аккаунт"),
+                str(payload.get("platform_name") or "Акаунт"),
                 str(payload.get("portal_id") or ""),
                 str(payload.get("category") or "portal"),
                 str(payload.get("auth_type") or "cookies_json"),
@@ -643,7 +643,7 @@ def upsert_account(payload: dict[str, Any]) -> dict[str, Any]:
                 token,
                 sess_file,
                 str(payload.get("health_status") or "active"),
-                str(payload.get("restrictions_note") or "Ограничений не обнаружено"),
+                str(payload.get("restrictions_note") or "Обмежень не виявлено"),
                 now_ts,
                 now_ts,
             ),
@@ -809,7 +809,7 @@ def export_full_snapshot() -> dict[str, Any]:
 
 def import_full_snapshot(snap: dict[str, Any]) -> dict[str, int]:
     if not isinstance(snap, dict):
-        raise ValueError("Снимок бэкапа должен быть JSON-объектом")
+        raise ValueError("Знімок бекапу має бути JSON-об'єктом")
     now_ts = int(time.time())
     counts = {"listings": 0, "portals": 0, "publications": 0, "accounts": 0, "channels": 0, "reports": 0}
     with get_conn() as conn:
@@ -862,7 +862,7 @@ def import_full_snapshot(snap: dict[str, Any]) -> dict[str, int]:
                 """,
                 (
                     acc["id"],
-                    acc.get("platform_name", "Аккаунт"),
+                    acc.get("platform_name", "Акаунт"),
                     acc.get("portal_id", ""),
                     acc.get("category", "portal"),
                     acc.get("auth_type", "cdp_session"),
@@ -884,7 +884,7 @@ def import_full_snapshot(snap: dict[str, Any]) -> dict[str, int]:
                     continue
                 conn.execute(
                     "INSERT INTO channel_items (channel, title, contact_or_url, status, action_dt, response_or_metrics, reason_or_note, created_ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (ch["channel"], ch.get("title", ""), ch.get("contact_or_url", ""), ch.get("status", "В работе"), ch.get("action_dt", ""), ch.get("response_or_metrics", ""), ch.get("reason_or_note", ""), int(ch.get("created_ts") or now_ts)),
+                    (ch["channel"], ch.get("title", ""), ch.get("contact_or_url", ""), ch.get("status", "У роботі"), ch.get("action_dt", ""), ch.get("response_or_metrics", ""), ch.get("reason_or_note", ""), int(ch.get("created_ts") or now_ts)),
                 )
                 counts["channels"] += 1
         if isinstance(snap.get("interim_reports"), list) and snap["interim_reports"]:
@@ -894,7 +894,7 @@ def import_full_snapshot(snap: dict[str, Any]) -> dict[str, int]:
                     continue
                 conn.execute(
                     "INSERT INTO interim_reports (report_label, done_summary, result_summary, in_progress, sheet_url, created_ts) VALUES (?, ?, ?, ?, ?, ?)",
-                    (rep.get("report_label", "Отчёт"), rep.get("done_summary", ""), rep.get("result_summary", ""), rep.get("in_progress", ""), rep.get("sheet_url", ""), int(rep.get("created_ts") or now_ts)),
+                    (rep.get("report_label", "Звіт"), rep.get("done_summary", ""), rep.get("result_summary", ""), rep.get("in_progress", ""), rep.get("sheet_url", ""), int(rep.get("created_ts") or now_ts)),
                 )
                 counts["reports"] += 1
         rs = snap.get("run_state")
@@ -912,7 +912,7 @@ def import_full_snapshot(snap: dict[str, Any]) -> dict[str, int]:
                     rs.get("active_listing_id", ""),
                     rs.get("last_portal", ""),
                     int(rs.get("last_step", -1)),
-                    rs.get("last_step_text", "Восстановлено из бэкапа"),
+                    rs.get("last_step_text", "Відновлено з бекапу"),
                     int(rs.get("processed", 0)),
                     int(rs.get("total", 0)),
                     rs.get("last_screenshot_url", ""),

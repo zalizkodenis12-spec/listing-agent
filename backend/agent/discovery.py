@@ -67,7 +67,7 @@ async def discover_marketplaces(
         if score > 0 or len(pool) < 8:
             c = dict(item)
             c["match_score"] = max(score, 1)
-            c["source"] = "Каталог ЕС / Мир"
+            c["source"] = "Каталог ЄС / Світ"
             seen_urls.add(c["submit_url"])
             pool.append(c)
 
@@ -80,9 +80,9 @@ async def discover_marketplaces(
 
             client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=15000))
             prompt = (
-                f"Подбери 6 реальных легальных площадок/маркетплейсов/сайтов объявлений для запроса: «{query}», "
-                f"страны: «{countries}». СТРОГО ИСКЛЮЧИ: {', '.join(exclusions)}.\n"
-                "Верни строго JSON массив объектов: "
+                f"Підбери 6 реальних легальних майданчиків/маркетплейсів/сайтів оголошень для запиту: «{query}», "
+                f"країни: «{countries}». СУВОРО ВИКЛЮЧИ: {', '.join(exclusions)}.\n"
+                "Поверни суворо JSON масив об'єктів українською: "
                 '[{"name":"...","country":"...","category":"...","submit_url":"https://...","terms":"...","cost":"...","is_paid":false,"method":"Playwright Form","lang":"en","limitation":"..."}]'
             )
             resp = client.models.generate_content(

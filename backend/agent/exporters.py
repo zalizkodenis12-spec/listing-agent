@@ -123,30 +123,30 @@ def generate_csv_report(
     writer.writerow(
         [
             "#",
-            "Площадка",
-            "Страна",
+            "Майданчик",
+            "Країна",
             "Тип",
-            "URL подачи",
-            "Условия",
-            "Стоимость",
-            "Способ автоматизации",
-            "Ограничения",
-            "Замена",
-            "Фактический статус",
-            "ID подтверждения",
-            "Ссылка / Результат",
-            "Заполненные поля",
+            "URL подачі",
+            "Умови",
+            "Вартість",
+            "Спосіб автоматизації",
+            "Обмеження",
+            "Заміна",
+            "Фактичний статус",
+            "ID підтвердження",
+            "Посилання / Результат",
+            "Заповнені поля",
         ]
     )
     status_labels = {
-        "published": "Опубликовано",
-        "moderation": "На модерации",
-        "owner_action": "Требуется действие владельца",
-        "error": "Ошибка",
+        "published": "Опубліковано",
+        "moderation": "На модерації",
+        "owner_action": "Потрібна дія власника",
+        "error": "Помилка",
     }
     for idx, p in enumerate(portals, start=1):
         pub = pubs_by_portal.get(p["id"]) or {}
-        st = status_labels.get(pub.get("status", ""), "Ожидает")
+        st = status_labels.get(pub.get("status", ""), "Очікує")
         writer.writerow(
             [
                 idx,
@@ -158,7 +158,7 @@ def generate_csv_report(
                 p.get("cost", ""),
                 p.get("method", ""),
                 p.get("limitation", ""),
-                p.get("replacement_name") or "Не требуется",
+                p.get("replacement_name") or "Не потрібна",
                 st,
                 pub.get("confirmation_id") or "—",
                 f"{pub.get('listing_url', '')} | {pub.get('note', '')}".strip(" |"),

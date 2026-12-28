@@ -202,7 +202,7 @@ class LiveAgentRunner:
         self.active_listing_id: str = ""
         self.current_portal: str = ""
         self.current_step: int = -1
-        self.current_step_text: str = "Ожидание запуска"
+        self.current_step_text: str = "Очікування запуску"
         self.processed: int = 0
         self.total: int = 0
         self.last_screenshot_url: str = ""
@@ -220,7 +220,7 @@ class LiveAgentRunner:
                 self.active_listing_id = st.get("active_listing_id", "")
                 self.current_portal = st.get("last_portal", "")
                 self.current_step = int(st.get("last_step", -1))
-                self.current_step_text = st.get("last_step_text", "Ожидание запуска")
+                self.current_step_text = st.get("last_step_text", "Очікування запуску")
                 self.processed = int(st.get("processed", 0))
                 self.total = int(st.get("total", 0))
                 self.last_screenshot_url = st.get("last_screenshot_url", "")
@@ -294,7 +294,7 @@ class LiveAgentRunner:
         fp = compute_listing_fingerprint(listing)
         add_run_log(
             "VerdeList AI",
-            f"Запуск по {len(portals)} площадкам для «{listing['name']}» (ключ {fp}, {'Sandbox Live' if use_sandbox_urls else 'Live Browser'})",
+            f"Запуск по {len(portals)} майданчиках для «{listing['name']}» (ключ {fp}, {'Тестові форми' if use_sandbox_urls else 'Реальний браузер'})",
             listing_id=listing["id"],
         )
 
@@ -317,7 +317,7 @@ class LiveAgentRunner:
                     context = browser.contexts[0] if browser.contexts else await browser.new_context()
                     page = context.pages[0] if context.pages else await context.new_page()
                     connected_via_cdp = True
-                    add_run_log("Chrome CDP", f"Подключено к вашему окну браузера ({cdp_info.get('browser')})", listing_id=listing["id"])
+                    add_run_log("Chrome CDP", f"Підключено до вашого вікна браузера ({cdp_info.get('browser')})", listing_id=listing["id"])
                 else:
                     run_headless = headless_override if headless_override is not None else (IS_RENDER or settings.get("browser_mode") == "headless")
                     browser = await pw.chromium.launch(headless=run_headless)
@@ -325,13 +325,13 @@ class LiveAgentRunner:
                     page = await context.new_page()
                     add_run_log(
                         "Playwright",
-                        f"Открыто единое окно Chromium ({'headless' if run_headless else 'видимое окно'})",
+                        f"Відкрито єдине вікно Chromium ({'фоновий режим' if run_headless else 'видиме вікно'})",
                         listing_id=listing["id"],
                     )
 
             for portal in portals:
                 if self.stop_requested:
-                    add_run_log("VerdeList AI", "Остановлено пользователем.", level="warn", listing_id=listing["id"])
+                    add_run_log("VerdeList AI", "Зупинено користувачем.", level="warn", listing_id=listing["id"])
                     break
 
                 self.processed += 1
@@ -360,7 +360,7 @@ class LiveAgentRunner:
                 error_code="ENGINE_CRASH",
                 message=str(exc),
             )
-            add_run_log("Playwright Engine", f"Критическая ошибка движка: {exc}", level="error", listing_id=listing["id"])
+            add_run_log("Playwright Engine", f"Критична помилка рушія: {exc}", level="error", listing_id=listing["id"])
         finally:
             if browser and not connected_via_cdp:
                 try:
@@ -402,8 +402,8 @@ class LiveAgentRunner:
         portal_acc = get_account_raw_for_portal(pid)
         if portal_acc and portal_acc.get("health_status") in ("warning", "banned"):
             self.current_step = 1
-            self.current_step_text = f"Пауза аккаунта — {pname}"
-            note = f"Автоматизация приостановлена: статус аккаунта «{portal_acc['health_status']}» ({portal_acc.get('restrictions_note', '')})."
+            self.current_step_text = f"Пауза акаунта — {pname}"
+            note = f"Автоматизацію призупинено: статус акаунта «{portal_acc['health_status']}» ({portal_acc.get('restrictions_note', '')})."
             add_error_log(
                 listing_id=listing["id"],
                 portal_id=pid,
@@ -423,23 +423,23 @@ class LiveAgentRunner:
                 note=note,
                 ai_summary=note,
             )
-            add_run_log(pname, f"[Пауза аккаунта] {note}", level="warn", listing_id=listing["id"])
+            add_run_log(pname, f"[Пауза акаунта] {note}", level="warn", listing_id=listing["id"])
             return pub
 
         # STEP 1: Deduplication
         self.current_step = 0
-        self.current_step_text = f"Шаг 1: Проверка дубликатов — {pname}"
+        self.current_step_text = f"Крок 1: Перевірка дублікатів — {pname}"
         existing = get_existing_publication(fingerprint, pid)
         if not force_retry and existing and existing["status"] in ("published", "moderation"):
-            add_run_log(pname, f"Пропущено (дедупликация): уже подано ранее ({existing['confirmation_id']}).", listing_id=listing["id"])
+            add_run_log(pname, f"Пропущено (дедуплікація): вже подано раніше ({existing['confirmation_id']}).", listing_id=listing["id"])
             return existing
 
         # STEP 2: Budget & Paid Consent Policy
         self.current_step = 1
-        self.current_step_text = f"Шаг 2: Проверка условий и бюджета — {pname}"
+        self.current_step_text = f"Крок 2: Перевірка умов і бюджету — {pname}"
         est_cost = float(portal.get("estimated_cost_eur") or 0)
         if portal.get("is_paid") and not listing.get("paid_approved"):
-            note = f"Платная площадка (~€{int(est_cost)}). Владелец не согласовал платные размещения."
+            note = f"Платний майданчик (~€{int(est_cost)}). Власник не погодив платні розміщення."
             pub = upsert_publication(
                 listing_id=listing["id"],
                 fingerprint=fingerprint,
@@ -451,11 +451,11 @@ class LiveAgentRunner:
                 note=note,
                 ai_summary=note,
             )
-            add_run_log(pname, f"[Действие владельца] {note}", level="warn", listing_id=listing["id"])
+            add_run_log(pname, f"[Дія власника] {note}", level="warn", listing_id=listing["id"])
             return pub
 
         if portal.get("is_paid") and listing.get("paid_approved") and float(listing.get("paid_budget_eur") or 0) > 0 and est_cost > float(listing.get("paid_budget_eur") or 0):
-            note = f"Стоимость (~€{int(est_cost)}) превышает бюджет владельца (€{int(listing['paid_budget_eur'])})."
+            note = f"Вартість (~€{int(est_cost)}) перевищує бюджет власника (€{int(listing['paid_budget_eur'])})."
             pub = upsert_publication(
                 listing_id=listing["id"],
                 fingerprint=fingerprint,
@@ -467,24 +467,24 @@ class LiveAgentRunner:
                 note=note,
                 ai_summary=note,
             )
-            add_run_log(pname, f"[Действие владельца] {note}", level="warn", listing_id=listing["id"])
+            add_run_log(pname, f"[Дія власника] {note}", level="warn", listing_id=listing["id"])
             return pub
 
         if pid == "rightmove_overseas" and listing.get("seller_type") == "private" and not use_sandbox_urls:
-            msg = "Rightmove Overseas принимает объявления только от аккредитованных агентств (RTDF API). Рекомендуется замена."
+            msg = "Rightmove Overseas приймає оголошення лише від акредитованих агентств (RTDF API). Рекомендується заміна."
             add_error_log(listing_id=listing["id"], portal_id=pid, portal_name=pname, error_code="AGENCY_ONLY_RESTRICTION", message=msg, page_url=portal["submit_url"])
             pub = upsert_publication(
                 listing_id=listing["id"], fingerprint=fingerprint, portal_id=pid, portal_name=pname,
                 status="error", confirmation_id=f"ERR-{pid[:5].upper()}", listing_url=portal["submit_url"], note=msg,
             )
-            add_run_log(pname, f"[Ошибка / Ограничение] {msg}", level="error", listing_id=listing["id"])
+            add_run_log(pname, f"[Помилка / Обмеження] {msg}", level="error", listing_id=listing["id"])
             return pub
 
         # STEP 3: XML Feeds
         method = portal.get("method", "Playwright Form")
         if not use_sandbox_urls and method in ("Kyero XML Feed", "OpenImmo XML"):
             self.current_step = 4
-            self.current_step_text = f"Шаг 5: Генерация {method} — {pname}"
+            self.current_step_text = f"Крок 5: Генерація {method} — {pname}"
             exports_dir = DATA_DIR / "exports"
             exports_dir.mkdir(exist_ok=True)
             safe_lid = _safe_slug(listing["id"])
@@ -499,7 +499,7 @@ class LiveAgentRunner:
                 export_ep = "kyero.xml"
             feed_file.write_text(xml_content, encoding="utf-8")
             conf_id = f"XML-{safe_pid[:5].upper()}-{abs(hash(fingerprint + pid)) % 90000 + 10000}"
-            note = f"Сформирован валидный {method} ({len(xml_content)} байт) → {feed_file.name}."
+            note = f"Сформовано валідний {method} ({len(xml_content)} байт) → {feed_file.name}."
             self.last_ai_summary = note
             self.last_filled_fields = ["title", "price", "location", "specs", "photos_xml"]
             pub = upsert_publication(
@@ -514,11 +514,11 @@ class LiveAgentRunner:
                 filled_fields=self.last_filled_fields,
                 ai_summary=note,
             )
-            add_run_log(pname, f"[Опубликовано · {method}] {conf_id}", listing_id=listing["id"])
+            add_run_log(pname, f"[Опубліковано · {method}] {conf_id}", listing_id=listing["id"])
             return pub
 
         if page is None:
-            msg = "Браузер Playwright не инициализирован."
+            msg = "Браузер Playwright не ініціалізовано."
             add_error_log(listing_id=listing["id"], portal_id=pid, portal_name=pname, error_code="NO_BROWSER", message=msg)
             return upsert_publication(
                 listing_id=listing["id"], fingerprint=fingerprint, portal_id=pid, portal_name=pname,
@@ -554,13 +554,13 @@ class LiveAgentRunner:
                         except Exception:
                             continue
                 if loaded_cnt:
-                    add_run_log(pname, f"Загружена сессия аккаунта «{portal_acc.get('login_identifier') or portal_acc.get('platform_name')}» ({loaded_cnt} cookies)", listing_id=listing["id"])
+                    add_run_log(pname, f"Завантажено сесію акаунта «{portal_acc.get('login_identifier') or portal_acc.get('platform_name')}» ({loaded_cnt} cookies)", listing_id=listing["id"])
                 else:
-                    add_run_log(pname, "Не удалось применить Cookies аккаунта (проверьте формат/домен)", level="warn", listing_id=listing["id"])
+                    add_run_log(pname, "Не вдалося застосувати Cookies акаунта (перевірте формат/домен)", level="warn", listing_id=listing["id"])
 
         try:
             self.current_step = 2
-            self.current_step_text = f"Шаг 3: Открытие и DOM-анализ — {pname}"
+            self.current_step_text = f"Крок 3: Відкриття та DOM-аналіз — {pname}"
             await page.goto(target_url, wait_until="domcontentloaded", timeout=22000)
             await asyncio.sleep(0.3)
 
@@ -572,7 +572,7 @@ class LiveAgentRunner:
             if plan["status"] in ("owner_action", "no_form"):
                 await page.screenshot(path=str(shot_path))
                 self.last_screenshot_url = shot_rel_url
-                note = plan["reason"] if plan["status"] == "owner_action" else "На странице не обнаружена открытая форма подачи (войдите в аккаунт в Менеджере аккаунтов или Chrome CDP)."
+                note = plan["reason"] if plan["status"] == "owner_action" else "На сторінці не знайдено відкритої форми подачі (увійдіть в акаунт у Менеджері акаунтів або Chrome CDP)."
                 code = "OWNER_ACTION_REQUIRED" if plan["status"] == "owner_action" else "FORM_NOT_FOUND"
                 add_error_log(
                     listing_id=listing["id"],
@@ -596,12 +596,12 @@ class LiveAgentRunner:
                     screenshot_path=shot_rel_url,
                     ai_summary=note,
                 )
-                add_run_log(pname, f"[Действие владельца] {note}", level="warn", listing_id=listing["id"])
+                add_run_log(pname, f"[Дія власника] {note}", level="warn", listing_id=listing["id"])
                 return pub
 
             # STEP 4: Fill mapped fields human-like
             self.current_step = 3
-            self.current_step_text = f"Шаг 4: Заполнение полей и загрузка фото — {pname}"
+            self.current_step_text = f"Крок 4: Заповнення полів та завантаження фото — {pname}"
             filled: list[str] = []
 
             for act in plan.get("actions") or []:
@@ -660,7 +660,7 @@ class LiveAgentRunner:
             if dry_run:
                 await page.screenshot(path=str(shot_path))
                 self.last_screenshot_url = shot_rel_url
-                note = f"Черновик заполнен ({len(filled)} полей). Включён режим Dry-Run (без финального клика)."
+                note = f"Чернетку заповнено ({len(filled)} полів). Увімкнено режим Dry-Run (без фінального кліку)."
                 pub = upsert_publication(
                     listing_id=listing["id"],
                     fingerprint=fingerprint,
@@ -674,10 +674,10 @@ class LiveAgentRunner:
                     screenshot_path=shot_rel_url,
                     ai_summary=self.last_ai_summary,
                 )
-                add_run_log(pname, f"[Черновик · Dry-Run] {note}", listing_id=listing["id"])
+                add_run_log(pname, f"[Чернетка · Dry-Run] {note}", listing_id=listing["id"])
                 return pub
 
-            self.current_step_text = f"Шаг 5: Отправка объявления — {pname}"
+            self.current_step_text = f"Крок 5: Відправка оголошення — {pname}"
             if submit_id:
                 sloc = page.locator(f'[data-vl-id="{submit_id}"]').first
                 if await sloc.count() > 0:
@@ -686,7 +686,7 @@ class LiveAgentRunner:
                     await asyncio.sleep(0.4)
 
             self.current_step = 5
-            self.current_step_text = f"Шаг 6: Проверка результата — {pname}"
+            self.current_step_text = f"Крок 6: Перевірка результату — {pname}"
             outcome = await page.evaluate(CHECK_RESULT_JS)
             await page.screenshot(path=str(shot_path))
             self.last_screenshot_url = shot_rel_url
@@ -711,24 +711,24 @@ class LiveAgentRunner:
                     status="error",
                     confirmation_id=f"ERR-{pid[:5].upper()}",
                     listing_url=outcome.get("url", page.url),
-                    note=f"Ошибки формы: {err_txt}",
+                    note=f"Помилки форми: {err_txt}",
                     filled_fields=filled,
                     screenshot_path=shot_rel_url,
                     ai_summary=self.last_ai_summary,
                 )
-                add_run_log(pname, f"[Ошибка валидации] {err_txt}", level="error", listing_id=listing["id"])
+                add_run_log(pname, f"[Помилка валідації] {err_txt}", level="error", listing_id=listing["id"])
                 return pub
 
             conf_id = outcome.get("confirmation_id") or f"LIVE-{pid[:5].upper()}-{random.randint(10000, 99999)}"
             if outcome.get("looks_moderation"):
                 st = "moderation"
-                note = outcome.get("success_text") or f"Отправлено ({len(filled)} полей), на модерации."
+                note = outcome.get("success_text") or f"Надіслано ({len(filled)} полів), на модерації."
             elif outcome.get("looks_published"):
                 st = "published"
-                note = outcome.get("success_text") or f"Успешно опубликовано ({len(filled)} полей)."
+                note = outcome.get("success_text") or f"Успішно опубліковано ({len(filled)} полів)."
             else:
                 st = "moderation" if submit_id else "owner_action"
-                note = f"Форма заполнена ({len(filled)} полей). Проверьте подтверждение на странице."
+                note = f"Форму заповнено ({len(filled)} полів). Перевірте підтвердження на сторінці."
 
             pub = upsert_publication(
                 listing_id=listing["id"],
@@ -743,11 +743,11 @@ class LiveAgentRunner:
                 screenshot_path=shot_rel_url,
                 ai_summary=self.last_ai_summary,
             )
-            add_run_log(pname, f"[{st.upper()}] {conf_id} · Заполнено полей: {len(filled)}", listing_id=listing["id"])
+            add_run_log(pname, f"[{st.upper()}] {conf_id} · Заповнено полів: {len(filled)}", listing_id=listing["id"])
             return pub
 
         except Exception as exc:
-            err_msg = f"Ошибка загрузки/заполнения {target_url}: {exc}"
+            err_msg = f"Помилка завантаження/заповнення {target_url}: {exc}"
             try:
                 await page.screenshot(path=str(shot_path))
                 self.last_screenshot_url = shot_rel_url
@@ -773,7 +773,7 @@ class LiveAgentRunner:
                 note=err_msg[:220],
                 screenshot_path=shot_rel_url,
             )
-            add_run_log(pname, f"[Ошибка] {err_msg[:180]}", level="error", listing_id=listing["id"])
+            add_run_log(pname, f"[Помилка] {err_msg[:180]}", level="error", listing_id=listing["id"])
             return pub
 
 
