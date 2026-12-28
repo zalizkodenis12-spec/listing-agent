@@ -1,27 +1,31 @@
 """
-VerdeList AI — Real Playwright + Single-Window Chrome CDP Execution Engine.
-Actually opens pages, inspects live DOM, draws light-green Set-of-Mark badges,
-fills inputs human-like, uploads real local photo files, submits forms (unless dry-run),
-captures real screenshots, detects real validation errors / gates, and logs everything to SQLite.
+VerdeList AI — Real Playwright + Single-Window Chrome CDP Execution Engine (v3.0).
+- Restores and persists run telemetry in SQLite so F5 reload / server restart never loses progress or screenshots.
+- Supports connecting ANY account per portal (Chrome CDP port 9222, imported Cookies JSON, saved storage_state, API token).
+- Auto-pauses automation if an account is marked warning/banned (per TZ compliance rule).
+- Never bypasses CAPTCHA / 2FA: records honest owner_action with real screenshots.
 """
 from __future__ import annotations
 
 import asyncio
+import json
 import random
-import re
 import time
 from pathlib import Path
 from typing import Any
 
 from playwright.async_api import async_playwright
 
-from ..config import DATA_DIR, IS_RENDER, SCREENSHOTS_DIR, UPLOADS_DIR
+from ..config import DATA_DIR, IS_RENDER, SCREENSHOTS_DIR, SESSIONS_DIR, UPLOADS_DIR
 from ..database import (
     add_error_log,
     add_run_log,
     compute_listing_fingerprint,
+    get_account_raw_for_portal,
     get_existing_publication,
+    get_run_state,
     get_settings,
+    save_run_state,
     upsert_publication,
 )
 from .ai_brain import plan_dom_actions_with_ai
@@ -30,7 +34,6 @@ from .exporters import generate_kyero_xml, generate_openimmo_xml
 
 DOM_EXTRACTOR_JS = """
 () => {
-  // Remove previous badges
   document.querySelectorAll('.verdelist-som-badge').forEach(b => b.remove());
 
   const bodyText = (document.body ? document.body.innerText : '').toLowerCase();
@@ -72,7 +75,6 @@ DOM_EXTRACTOR_JS = """
       if (lbl) label = (lbl.textContent || '').trim();
     }
 
-    // Draw subtle light-green Set-of-Mark badge for visible controls
     if (!isFile && rect.top >= 0 && rect.top < 2500) {
       const badge = document.createElement('span');
       badge.className = 'verdelist-som-badge';
@@ -114,8 +116,8 @@ CHECK_RESULT_JS = """
     const t = (el.textContent || '').trim();
     if (t && el.offsetParent !== null) errors.push(t);
   });
-  const successEl = document.querySelector('[data-vl-success], .success-banner, .confirmation-box');
-  const confirmIdEl = document.querySelector('[data-vl-confirmation-id]');
+  const successEl = Array.from(document.querySelectorAll('[data-vl-success], .success-banner, .confirmation-box')).find(el => el.offsetParent !== null) || null;
+  const confirmIdEl = Array.from(document.querySelectorAll('[data-vl-confirmation-id]')).find(el => el.offsetParent !== null) || null;
   const bodyText = (document.body ? document.body.innerText : '').toLowerCase();
   const looksModeration = /moderation|модерац|pending review|revisión|en revisión/.test(bodyText);
   const looksPublished = Boolean(successEl) || /published|опубликовано|anuncio publicado|successfully posted|listing created/.test(bodyText);
@@ -146,14 +148,58 @@ def _resolve_photo_files(listing: dict[str, Any], max_photos: int = 20) -> list[
     return paths
 
 
+def _safe_slug(val: str) -> str:
+    return "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(val or "item"))[:48] or "item"
+
+
+def _normalize_cookies(raw_cookies: list[Any], fallback_url: str) -> list[dict[str, Any]]:
+    cleaned: list[dict[str, Any]] = []
+    now_ts = time.time()
+    ss_map = {"no_restriction": "None", "none": "None", "lax": "Lax", "strict": "Strict"}
+    for c in raw_cookies:
+        if not isinstance(c, dict) or not c.get("name"):
+            continue
+        entry: dict[str, Any] = {
+            "name": str(c["name"]),
+            "value": str(c.get("value", "")),
+        }
+        if c.get("url"):
+            entry["url"] = str(c["url"])
+        elif c.get("domain"):
+            entry["domain"] = str(c["domain"])
+            entry["path"] = str(c.get("path") or "/")
+        else:
+            entry["url"] = fallback_url
+        if "secure" in c:
+            entry["secure"] = bool(c["secure"])
+        if "httpOnly" in c:
+            entry["httpOnly"] = bool(c["httpOnly"])
+        ss = ss_map.get(str(c.get("sameSite") or "").lower())
+        if ss:
+            entry["sameSite"] = ss
+        exp = c.get("expires") if c.get("expires") is not None else c.get("expirationDate")
+        if exp is not None:
+            try:
+                exp_f = float(exp)
+                if exp_f > 0 and exp_f < now_ts:
+                    continue
+                if exp_f > 0:
+                    entry["expires"] = exp_f
+            except (TypeError, ValueError):
+                pass
+        cleaned.append(entry)
+    return cleaned
+
+
 class LiveAgentRunner:
     """
-    Manages sequential single-window Playwright execution with live progress telemetry.
+    Manages sequential single-window Playwright execution with SQLite-backed state persistence.
     """
 
     def __init__(self) -> None:
         self.running: bool = False
         self.stop_requested: bool = False
+        self.active_listing_id: str = ""
         self.current_portal: str = ""
         self.current_step: int = -1
         self.current_step_text: str = "Ожидание запуска"
@@ -162,11 +208,48 @@ class LiveAgentRunner:
         self.last_screenshot_url: str = ""
         self.last_ai_summary: str = ""
         self.last_filled_fields: list[str] = []
-        self._task: asyncio.Task[Any] | None = None
+        self._hydrated: bool = False
+
+    def _ensure_hydrated(self) -> None:
+        if self._hydrated:
+            return
+        self._hydrated = True
+        try:
+            st = get_run_state()
+            if st:
+                self.active_listing_id = st.get("active_listing_id", "")
+                self.current_portal = st.get("last_portal", "")
+                self.current_step = int(st.get("last_step", -1))
+                self.current_step_text = st.get("last_step_text", "Ожидание запуска")
+                self.processed = int(st.get("processed", 0))
+                self.total = int(st.get("total", 0))
+                self.last_screenshot_url = st.get("last_screenshot_url", "")
+                self.last_ai_summary = st.get("last_ai_summary", "")
+                self.last_filled_fields = list(st.get("last_filled_fields") or [])
+        except Exception:
+            pass
+
+    def _persist_live(self, listing_id: str = "") -> None:
+        try:
+            save_run_state(
+                active_listing_id=listing_id or None,
+                last_portal=self.current_portal,
+                last_step=self.current_step,
+                last_step_text=self.current_step_text,
+                processed=self.processed,
+                total=self.total,
+                last_screenshot_url=self.last_screenshot_url,
+                last_ai_summary=self.last_ai_summary,
+                last_filled_fields=self.last_filled_fields,
+            )
+        except Exception:
+            pass
 
     def get_live_status(self) -> dict[str, Any]:
+        self._ensure_hydrated()
         return {
             "running": self.running,
+            "listing_id": self.active_listing_id,
             "current_portal": self.current_portal,
             "current_step": self.current_step,
             "current_step_text": self.current_step_text,
@@ -191,11 +274,14 @@ class LiveAgentRunner:
         use_sandbox_urls: bool = False,
         headless_override: bool | None = None,
     ) -> list[dict[str, Any]]:
+        self._ensure_hydrated()
         self.running = True
         self.stop_requested = False
+        self.active_listing_id = listing["id"]
         self.processed = 0
         self.total = len(portals)
         self.current_step = 0
+        self._persist_live(listing["id"])
         results: list[dict[str, Any]] = []
 
         settings = get_settings()
@@ -203,7 +289,7 @@ class LiveAgentRunner:
         dry_run = settings.get("dry_run", "0") == "1"
         api_key = settings.get("gemini_api_key", "")
         speed = settings.get("typing_speed", "normal")
-        delay_ms = 5 if speed == "fast" else (28 if speed == "human" else 14)
+        delay_ms = 4 if speed == "fast" else (26 if speed == "human" else 12)
 
         fp = compute_listing_fingerprint(listing)
         add_run_log(
@@ -212,14 +298,9 @@ class LiveAgentRunner:
             listing_id=listing["id"],
         )
 
-        # Determine if we need Playwright at all in this batch
-        needs_browser = any(
-            use_sandbox_urls or p.get("method") in ("Playwright Form", "Semi-Auto")
-            for p in portals
-        )
+        needs_browser = any(use_sandbox_urls or p.get("method") not in ("Kyero XML Feed", "OpenImmo XML") for p in portals)
 
         pw_cm = None
-        pw = None
         browser = None
         context = None
         page = None
@@ -256,6 +337,7 @@ class LiveAgentRunner:
                 self.processed += 1
                 self.current_portal = portal["name"]
                 res = await self._process_one_portal(
+                    context=context,
                     page=page,
                     listing=listing,
                     portal=portal,
@@ -268,6 +350,7 @@ class LiveAgentRunner:
                     use_sandbox_urls=use_sandbox_urls,
                 )
                 results.append(res)
+                self._persist_live(listing["id"])
 
         except Exception as exc:
             add_error_log(
@@ -293,12 +376,14 @@ class LiveAgentRunner:
             self.stop_requested = False
             self.current_step = 6
             self.current_step_text = f"Завершено ({self.processed}/{self.total})"
+            self._persist_live(listing["id"])
 
         return results
 
     async def _process_one_portal(
         self,
         *,
+        context: Any,
         page: Any,
         listing: dict[str, Any],
         portal: dict[str, Any],
@@ -312,6 +397,34 @@ class LiveAgentRunner:
     ) -> dict[str, Any]:
         pid = portal["id"]
         pname = portal["name"]
+
+        # STEP 0: Account Health Guardrail (TZ requirement: pause automation on warning/ban!)
+        portal_acc = get_account_raw_for_portal(pid)
+        if portal_acc and portal_acc.get("health_status") in ("warning", "banned"):
+            self.current_step = 1
+            self.current_step_text = f"Пауза аккаунта — {pname}"
+            note = f"Автоматизация приостановлена: статус аккаунта «{portal_acc['health_status']}» ({portal_acc.get('restrictions_note', '')})."
+            add_error_log(
+                listing_id=listing["id"],
+                portal_id=pid,
+                portal_name=pname,
+                error_code="ACCOUNT_PAUSED_BY_HEALTH",
+                message=note,
+                page_url=portal["submit_url"],
+            )
+            pub = upsert_publication(
+                listing_id=listing["id"],
+                fingerprint=fingerprint,
+                portal_id=pid,
+                portal_name=pname,
+                status="owner_action",
+                confirmation_id=f"ACC-HOLD-{pid[:5].upper()}",
+                listing_url=portal["submit_url"],
+                note=note,
+                ai_summary=note,
+            )
+            add_run_log(pname, f"[Пауза аккаунта] {note}", level="warn", listing_id=listing["id"])
+            return pub
 
         # STEP 1: Deduplication
         self.current_step = 0
@@ -357,46 +470,36 @@ class LiveAgentRunner:
             add_run_log(pname, f"[Действие владельца] {note}", level="warn", listing_id=listing["id"])
             return pub
 
-        # Agency-only restriction check (Rightmove Overseas)
         if pid == "rightmove_overseas" and listing.get("seller_type") == "private" and not use_sandbox_urls:
             msg = "Rightmove Overseas принимает объявления только от аккредитованных агентств (RTDF API). Рекомендуется замена."
-            add_error_log(
-                listing_id=listing["id"],
-                portal_id=pid,
-                portal_name=pname,
-                error_code="AGENCY_ONLY_RESTRICTION",
-                message=msg,
-                page_url=portal["submit_url"],
-            )
+            add_error_log(listing_id=listing["id"], portal_id=pid, portal_name=pname, error_code="AGENCY_ONLY_RESTRICTION", message=msg, page_url=portal["submit_url"])
             pub = upsert_publication(
-                listing_id=listing["id"],
-                fingerprint=fingerprint,
-                portal_id=pid,
-                portal_name=pname,
-                status="error",
-                confirmation_id=f"ERR-{pid[:5].upper()}",
-                listing_url=portal["submit_url"],
-                note=msg,
+                listing_id=listing["id"], fingerprint=fingerprint, portal_id=pid, portal_name=pname,
+                status="error", confirmation_id=f"ERR-{pid[:5].upper()}", listing_url=portal["submit_url"], note=msg,
             )
             add_run_log(pname, f"[Ошибка / Ограничение] {msg}", level="error", listing_id=listing["id"])
             return pub
 
-        # STEP 3: XML / Feed channels (Real XML generation + export file)
+        # STEP 3: XML Feeds
         method = portal.get("method", "Playwright Form")
         if not use_sandbox_urls and method in ("Kyero XML Feed", "OpenImmo XML"):
             self.current_step = 4
             self.current_step_text = f"Шаг 5: Генерация {method} — {pname}"
             exports_dir = DATA_DIR / "exports"
             exports_dir.mkdir(exist_ok=True)
+            safe_lid = _safe_slug(listing["id"])
+            safe_pid = _safe_slug(pid)
             if method == "OpenImmo XML":
                 xml_content = generate_openimmo_xml(listing)
-                feed_file = exports_dir / f"openimmo_{listing['id']}_{pid}.xml"
+                feed_file = exports_dir / f"openimmo_{safe_lid}_{safe_pid}.xml"
+                export_ep = "openimmo.xml"
             else:
                 xml_content = generate_kyero_xml(listing)
-                feed_file = exports_dir / f"kyero_{listing['id']}_{pid}.xml"
+                feed_file = exports_dir / f"kyero_{safe_lid}_{safe_pid}.xml"
+                export_ep = "kyero.xml"
             feed_file.write_text(xml_content, encoding="utf-8")
-            conf_id = f"XML-{pid[:5].upper()}-{abs(hash(fingerprint + pid)) % 90000 + 10000}"
-            note = f"Сформирован валидный {method} ({len(xml_content)} байт) → {feed_file.name}. Готов к авто-импорту площадкой."
+            conf_id = f"XML-{safe_pid[:5].upper()}-{abs(hash(fingerprint + pid)) % 90000 + 10000}"
+            note = f"Сформирован валидный {method} ({len(xml_content)} байт) → {feed_file.name}."
             self.last_ai_summary = note
             self.last_filled_fields = ["title", "price", "location", "specs", "photos_xml"]
             pub = upsert_publication(
@@ -406,7 +509,7 @@ class LiveAgentRunner:
                 portal_name=pname,
                 status="published",
                 confirmation_id=conf_id,
-                listing_url=f"/api/export/kyero.xml?listing_id={listing['id']}",
+                listing_url=f"/api/export/{export_ep}?listing_id={listing['id']}",
                 note=note,
                 filled_fields=self.last_filled_fields,
                 ai_summary=note,
@@ -414,7 +517,6 @@ class LiveAgentRunner:
             add_run_log(pname, f"[Опубликовано · {method}] {conf_id}", listing_id=listing["id"])
             return pub
 
-        # STEP 4: REAL Playwright Browser Navigation + Live DOM/Vision Analysis + Filling!
         if page is None:
             msg = "Браузер Playwright не инициализирован."
             add_error_log(listing_id=listing["id"], portal_id=pid, portal_name=pname, error_code="NO_BROWSER", message=msg)
@@ -424,30 +526,59 @@ class LiveAgentRunner:
             )
 
         target_url = f"{target_base_url.rstrip('/')}/sandbox/{pid}" if use_sandbox_urls else portal["submit_url"]
-        shot_name = f"{listing['id']}_{pid}_{int(time.time())}.png"
+        shot_name = f"{_safe_slug(listing['id'])}_{_safe_slug(pid)}_{int(time.time())}.png"
         shot_path = SCREENSHOTS_DIR / shot_name
         shot_rel_url = f"/screenshots/{shot_name}"
+
+        # Inject per-portal imported cookies / saved session cookies into context if available
+        if context is not None and portal_acc:
+            raw_cookies = list(portal_acc.get("cookies") or [])
+            sess_path = Path(portal_acc.get("session_file") or (SESSIONS_DIR / f"{_safe_slug(pid)}_state.json"))
+            if not raw_cookies and sess_path.is_file():
+                try:
+                    st_data = json.loads(sess_path.read_text(encoding="utf-8"))
+                    raw_cookies = st_data.get("cookies") or []
+                except Exception:
+                    raw_cookies = []
+            norm_cookies = _normalize_cookies(raw_cookies, target_url)
+            if norm_cookies:
+                loaded_cnt = 0
+                try:
+                    await context.add_cookies(norm_cookies)
+                    loaded_cnt = len(norm_cookies)
+                except Exception:
+                    for ck in norm_cookies:
+                        try:
+                            await context.add_cookies([ck])
+                            loaded_cnt += 1
+                        except Exception:
+                            continue
+                if loaded_cnt:
+                    add_run_log(pname, f"Загружена сессия аккаунта «{portal_acc.get('login_identifier') or portal_acc.get('platform_name')}» ({loaded_cnt} cookies)", listing_id=listing["id"])
+                else:
+                    add_run_log(pname, "Не удалось применить Cookies аккаунта (проверьте формат/домен)", level="warn", listing_id=listing["id"])
 
         try:
             self.current_step = 2
             self.current_step_text = f"Шаг 3: Открытие и DOM-анализ — {pname}"
             await page.goto(target_url, wait_until="domcontentloaded", timeout=22000)
-            await asyncio.sleep(0.35)
+            await asyncio.sleep(0.3)
 
             dom_snapshot = await page.evaluate(DOM_EXTRACTOR_JS)
             preview_shot = await page.screenshot(type="jpeg", quality=60) if api_key else None
             plan = plan_dom_actions_with_ai(dom_snapshot, listing, portal, screenshot_bytes=preview_shot, api_key=api_key)
             self.last_ai_summary = plan.get("reason", "")
 
-            if plan["status"] == "owner_action":
+            if plan["status"] in ("owner_action", "no_form"):
                 await page.screenshot(path=str(shot_path))
                 self.last_screenshot_url = shot_rel_url
-                note = plan["reason"]
+                note = plan["reason"] if plan["status"] == "owner_action" else "На странице не обнаружена открытая форма подачи (войдите в аккаунт в Менеджере аккаунтов или Chrome CDP)."
+                code = "OWNER_ACTION_REQUIRED" if plan["status"] == "owner_action" else "FORM_NOT_FOUND"
                 add_error_log(
                     listing_id=listing["id"],
                     portal_id=pid,
                     portal_name=pname,
-                    error_code="OWNER_ACTION_REQUIRED",
+                    error_code=code,
                     message=note,
                     page_url=page.url,
                     dom_hints=f"elements={len(dom_snapshot.get('elements') or [])}",
@@ -460,35 +591,6 @@ class LiveAgentRunner:
                     portal_name=pname,
                     status="owner_action",
                     confirmation_id=f"GATE-{pid[:5].upper()}",
-                    listing_url=page.url,
-                    note=note,
-                    screenshot_path=shot_rel_url,
-                    ai_summary=note,
-                )
-                add_run_log(pname, f"[Действие владельца] {note}", level="warn", listing_id=listing["id"])
-                return pub
-
-            if plan["status"] == "no_form":
-                await page.screenshot(path=str(shot_path))
-                self.last_screenshot_url = shot_rel_url
-                note = "На странице не обнаружена открытая форма подачи (возможно требуется вход в кабинет или смена URL подачи)."
-                add_error_log(
-                    listing_id=listing["id"],
-                    portal_id=pid,
-                    portal_name=pname,
-                    error_code="FORM_NOT_FOUND",
-                    message=note,
-                    page_url=page.url,
-                    dom_hints=f"title={dom_snapshot.get('title','')}",
-                    screenshot_path=shot_rel_url,
-                )
-                pub = upsert_publication(
-                    listing_id=listing["id"],
-                    fingerprint=fingerprint,
-                    portal_id=pid,
-                    portal_name=pname,
-                    status="owner_action",
-                    confirmation_id=f"NOFORM-{pid[:5].upper()}",
                     listing_url=page.url,
                     note=note,
                     screenshot_path=shot_rel_url,
@@ -539,7 +641,6 @@ class LiveAgentRunner:
                 except Exception:
                     continue
 
-            # Upload real local photo files if file input exists
             file_id = plan.get("file_element_id")
             max_ph = int((portal.get("field_mapping") or {}).get("max_photos", 20))
             photo_files = _resolve_photo_files(listing, max_photos=max_ph)
@@ -554,13 +655,12 @@ class LiveAgentRunner:
 
             self.last_filled_fields = filled
 
-            # STEP 5: Submit form (or stop before submit in dry-run)
             self.current_step = 4
             submit_id = plan.get("submit_element_id")
             if dry_run:
                 await page.screenshot(path=str(shot_path))
                 self.last_screenshot_url = shot_rel_url
-                note = f"Черновик заполнен ({len(filled)} полей). Включён режим без финальной отправки (Dry-Run)."
+                note = f"Черновик заполнен ({len(filled)} полей). Включён режим Dry-Run (без финального клика)."
                 pub = upsert_publication(
                     listing_id=listing["id"],
                     fingerprint=fingerprint,
@@ -583,9 +683,8 @@ class LiveAgentRunner:
                 if await sloc.count() > 0:
                     await sloc.scroll_into_view_if_needed()
                     await sloc.click()
-                    await asyncio.sleep(0.45)
+                    await asyncio.sleep(0.4)
 
-            # STEP 6: Verify real outcome & save screenshot
             self.current_step = 5
             self.current_step_text = f"Шаг 6: Проверка результата — {pname}"
             outcome = await page.evaluate(CHECK_RESULT_JS)
@@ -623,7 +722,7 @@ class LiveAgentRunner:
             conf_id = outcome.get("confirmation_id") or f"LIVE-{pid[:5].upper()}-{random.randint(10000, 99999)}"
             if outcome.get("looks_moderation"):
                 st = "moderation"
-                note = outcome.get("success_text") or f"Отправлено ({len(filled)} полей), находится на модерации."
+                note = outcome.get("success_text") or f"Отправлено ({len(filled)} полей), на модерации."
             elif outcome.get("looks_published"):
                 st = "published"
                 note = outcome.get("success_text") or f"Успешно опубликовано ({len(filled)} полей)."

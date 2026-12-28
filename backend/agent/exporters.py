@@ -98,7 +98,7 @@ def generate_openimmo_xml(listing: dict[str, Any]) -> str:
       </geo>
       <preise>
         <kaufpreis>{int(float(listing.get('price') or 0))}</kaufpreis>
-        <waehrung iso_waehrung="{esc(str(listing.get('currency') or 'EUR'))}"/>
+        <waehrung iso_waehrung={saxutils.quoteattr(str(listing.get('currency') or 'EUR'))}/>
       </preise>
       <flaechen>
         <wohnflaeche>{esc(area)}</wohnflaeche>
@@ -170,9 +170,11 @@ def generate_csv_report(
 
 def generate_playwright_script(listing: dict[str, Any], portal: dict[str, Any]) -> str:
     fm = portal.get("field_mapping") or {}
+    safe_name = str(portal["name"]).replace('"""', "'''")
+    safe_url = str(portal["submit_url"]).replace('"""', "'''")
     return f'''"""
 VerdeList AI — Standalone Single-Window Chrome CDP Playwright Script
-Portal: {portal["name"]} ({portal["submit_url"]})
+Portal: {safe_name} ({safe_url})
 """
 import asyncio
 from playwright.async_api import async_playwright

@@ -9,12 +9,15 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
 import httpx
 
-from ..config import CHROME_PROFILE_DIR, DEFAULT_CDP_URL
+from ..config import CHROME_PROFILE_DIR, DEFAULT_CDP_URL, IS_RENDER
+
+_CDP_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
 def find_chrome_executable() -> str | None:
@@ -109,11 +112,21 @@ def launch_chrome_cdp(
 
 async def check_cdp_status(cdp_url: str = DEFAULT_CDP_URL) -> dict[str, Any]:
     base = (cdp_url or DEFAULT_CDP_URL).rstrip("/")
+    if IS_RENDER and ("127.0.0.1" in base or "localhost" in base):
+        return {"connected": False, "cdp_url": base, "browser": "", "tabs_count": 0, "tabs": [], "error": "Cloud Render mode"}
+
+    now = time.monotonic()
+    cached = _CDP_CACHE.get(base)
+    if cached and (now - cached[0]) < 5.0:
+        return cached[1]
+
     try:
-        async with httpx.AsyncClient(timeout=2.0) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(0.5, connect=0.4)) as client:
             ver_resp = await client.get(f"{base}/json/version")
             if ver_resp.status_code != 200:
-                return {"connected": False, "cdp_url": base, "browser": "", "tabs": [], "error": f"HTTP {ver_resp.status_code}"}
+                res = {"connected": False, "cdp_url": base, "browser": "", "tabs_count": 0, "tabs": [], "error": f"HTTP {ver_resp.status_code}"}
+                _CDP_CACHE[base] = (now, res)
+                return res
             ver = ver_resp.json()
             tabs_raw: list[dict[str, Any]] = []
             try:
@@ -127,7 +140,7 @@ async def check_cdp_status(cdp_url: str = DEFAULT_CDP_URL) -> dict[str, Any]:
                 for t in tabs_raw
                 if t.get("type", "page") == "page"
             ]
-            return {
+            res = {
                 "connected": True,
                 "cdp_url": base,
                 "browser": str(ver.get("Browser") or "Chrome CDP"),
@@ -135,5 +148,9 @@ async def check_cdp_status(cdp_url: str = DEFAULT_CDP_URL) -> dict[str, Any]:
                 "tabs": tabs[:12],
                 "error": "",
             }
+            _CDP_CACHE[base] = (now, res)
+            return res
     except Exception as exc:
-        return {"connected": False, "cdp_url": base, "browser": "", "tabs_count": 0, "tabs": [], "error": str(exc)}
+        res = {"connected": False, "cdp_url": base, "browser": "", "tabs_count": 0, "tabs": [], "error": str(exc)}
+        _CDP_CACHE[base] = (now, res)
+        return res

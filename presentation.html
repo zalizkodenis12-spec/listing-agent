@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VerdeList AI — Презентация AI-агента размещения объявлений</title>
+  <style>
+    :root {
+      --green: #32C973;
+      --green-dark: #21A659;
+      --green-light: #5AE496;
+      --green-soft: #ECFDF3;
+      --green-border: #C0EED3;
+      --white: #FFFFFF;
+      --bg: #F5FCF8;
+      --text: #0F2F1D;
+      --muted: #527864;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .deck-bar {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--white); border-bottom: 1px solid var(--green-border);
+      padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--green-dark); font-size: 17px; }
+    .mark {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--green-light), var(--green)); color: var(--white);
+      display: inline-flex; align-items: center; justify-content: center; font-weight: 800;
+    }
+    .bar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      height: 38px; padding: 0 15px; border-radius: 10px; border: 1px solid var(--green);
+      background: var(--green); color: var(--white); font-size: 13px; font-weight: 700;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .btn.ghost { background: var(--white); color: var(--green-dark); border-color: var(--green-border); }
+    .btn:hover { background: var(--green-dark); color: var(--white); border-color: var(--green-dark); }
+    .stage { max-width: 1040px; margin: 28px auto 48px; padding: 0 18px; }
+    .slide {
+      display: none; background: var(--white); border: 1px solid var(--green-border);
+      border-radius: 20px; padding: 38px 42px; min-height: 540px;
+      box-shadow: 0 10px 30px rgba(50, 201, 115, 0.08);
+      flex-direction: column; justify-content: space-between; gap: 22px;
+    }
+    .slide.active { display: flex; }
+    .kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--green-soft); color: var(--green-dark); border: 1px solid var(--green-border);
+      border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 700; width: fit-content;
+    }
+    h1 { margin: 12px 0 10px; font-size: 36px; line-height: 1.14; color: var(--text); letter-spacing: -0.6px; }
+    h2 { margin: 10px 0 8px; font-size: 28px; line-height: 1.2; color: var(--green-dark); letter-spacing: -0.4px; }
+    p.lead { margin: 0; font-size: 16px; color: var(--muted); max-width: 760px; line-height: 1.55; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .box {
+      background: var(--bg); border: 1px solid var(--green-border); border-radius: 14px; padding: 16px 18px;
+    }
+    .box strong { color: var(--green-dark); display: block; font-size: 14.5px; margin-bottom: 5px; }
+    .box p, .box li { margin: 0; font-size: 13px; color: var(--text); line-height: 1.48; }
+    .box ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; }
+    .metric { background: var(--white); border: 1px solid var(--green-border); border-radius: 14px; padding: 16px; text-align: center; }
+    .metric .num { font-size: 30px; font-weight: 800; color: var(--green-dark); }
+    .metric .lbl { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 4px; }
+    .slide-foot {
+      display: flex; justify-content: space-between; align-items: center; padding-top: 14px;
+      border-top: 1px solid var(--green-soft); font-size: 12.5px; color: var(--muted);
+    }
+    @media (max-width: 780px) {
+      .slide { padding: 24px 20px; min-height: auto; }
+      h1 { font-size: 26px; }
+      h2 { font-size: 22px; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .deck-bar { display: none !important; }
+      body { background: #fff; }
+      .stage { max-width: 100%; margin: 0; padding: 0; }
+      .slide { display: flex !important; break-after: page; box-shadow: none; margin-bottom: 20px; min-height: 90vh; }
+    }
+  </style>
+</head>
+<body>
+  <header class="deck-bar">
+    <div class="brand"><span class="mark">V</span> VerdeList AI · Презентация решения</div>
+    <div class="bar-actions">
+      <button class="btn ghost" onclick="prevSlide()">← Назад</button>
+      <span id="slideCounter" style="font-size:13px;font-weight:700;color:var(--green-dark);min-width:64px;text-align:center;">1 / 8</span>
+      <button class="btn ghost" onclick="nextSlide()">Далее →</button>
+      <button class="btn ghost" onclick="window.print()">Сохранить PDF</button>
+      <a class="btn" href="/">Открыть приложение</a>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- SLIDE 1 -->
+    <section class="slide active">
+      <div>
+        <div class="kicker">Тестовое задание · AI-агент размещения объявлений</div>
+        <h1>VerdeList AI — Универсальный AI-агент размещения недвижимости и товаров</h1>
+        <p class="lead">
+          Полноценная веб-платформа и живой Playwright + Chrome CDP агент, который принимает карточку объекта с фотографиями, адаптирует контент на 5 языков, автоматически размещает объявления по реестру из 30 площадок Испании и Европы (без Idealista и Fotocasa), фиксирует статусы/ошибки со скриншотами и формирует единый 6-вкладочный Excel-отчёт для Google Диска.
+        </p>
+      </div>
+      <div class="grid-4">
+        <div class="metric"><div class="num">30+</div><div class="lbl">Площадок Испании и ЕС<br/>(0 Idealista / Fotocasa)</div></div>
+        <div class="metric"><div class="num">1 окно</div><div class="lbl">Живой Playwright + Chrome CDP<br/>в реальном времени</div></div>
+        <div class="metric"><div class="num">5 языков</div><div class="lbl">ES / EN / DE / FR / RU<br/>+ WhatsApp / FB / 3 ролика</div></div>
+        <div class="metric"><div class="num">6 вкладок</div><div class="lbl">Авто-генерация Master<br/>Excel (.xlsx) для сдачи</div></div>
+      </div>
+      <div class="slide-foot"><span>VerdeList AI v3.0 · FastAPI + SQLite + Playwright + AI Vision/DOM</span><span>Слайд 1 / 8</span></div>
+    </section>
+
+    <!-- SLIDE 2 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">Реестр площадок и соответствие ТЗ</div>
+        <h2>30 проверенных площадок Испании и Европы + резервные замены</h2>
+        <p class="lead">Жёсткая программная блокировка Idealista и Fotocasa на уровне API, формы добавления и AI-поиска.</p>
+      </div>
+      <div class="grid-2">
+        <div class="box">
+          <strong>Испанские порталы недвижимости (10)</strong>
+          <ul>
+            <li>Pisos.com, Habitaclia, Yaencontre, Tucasa.com, Indomio.es</li>
+            <li>SpainHouses.net, Globaliza.com, Nuroa.es, Ventadepisos.com, Hogaria.net</li>
+            <li>Каналы: Kyero v3 XML Feed и Playwright Form (с сохранённой сессией)</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>Европейские и международные порталы (11)</strong>
+          <ul>
+            <li>Kyero.com, thinkSPAIN, Green-Acres, A Place in the Sun, Rightmove Overseas</li>
+            <li>ImmoScout24, Immowelt (OpenImmo XML), Immoweb, Properstar, Homesgofast, Domaza</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>Инвестиционные и классифайды (9)</strong>
+          <ul>
+            <li>Инвест: Tranio, Prian, JamesEdition, LuxuryEstate, Realigro</li>
+            <li>Классифайды: Milanuncios, Wallapop, Tablondeanuncios, Kleinanzeigen</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>Обработка ограничений и замены (5 резервных)</strong>
+          <ul>
+            <li>Агент честно фиксирует антибот/CAPTCHA, SMS или закрытость для физлиц</li>
+            <li>1-клик замены: MundiCasa.es, Spain-Real.Estate, SecondHome.nl, Anuncit.es, Otodom.pl</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Каждая площадка содержит URL подачи, условия, стоимость, способ интеграции и лимит фото</span><span>Слайд 2 / 8</span></div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">Архитектура и расширяемость</div>
+        <h2>Общее ядро (80%) vs Конфигурация площадки (20%)</h2>
+        <p class="lead">Подключение нового сайта (#31+) выполняется через JSON-маппинг полей или AI Discovery — без правки кода ядра.</p>
+      </div>
+      <div class="grid-2">
+        <div class="box">
+          <strong>Общие данные и шаги (Core Engine — 80%)</strong>
+          <ul>
+            <li>Единая карточка объекта/товара, реальные фото на диске, 5 языков</li>
+            <li>Дедупликация в SQLite по ключу <code>(listing_fingerprint, portal_id)</code></li>
+            <li>Согласование платных размещений и проверка бюджета владельца</li>
+            <li>Гардрейл состояния аккаунтов: автопауза при предупреждении/бане</li>
+            <li>Живой DOM/Vision анализатор + единое окно Chrome CDP</li>
+            <li>Сохранение статусов, скриншотов и отдельного журнала ошибок</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>Специфика конкретного сайта (Adapter — 20%)</strong>
+          <ul>
+            <li>URL подачи и разрешённый канал (Kyero XML, OpenImmo, API, Playwright Form)</li>
+            <li>JSON-маппинг полей / CSS-селекторов / XML-тегов и дерево категорий</li>
+            <li>Язык площадки и лимит загружаемых фотографий</li>
+            <li>Привязка аккаунта/Cookies в Account Vault и резервная замена</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Полная персистентность: прогресс, скриншоты и карточки сохраняются в SQLite и переживают F5/рестарт</span><span>Слайд 3 / 8</span></div>
+    </section>
+
+    <!-- SLIDE 4 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">Рабочий цикл агента (Live Playwright + AI)</div>
+        <h2>6 шагов от карточки до подтверждения и скриншота</h2>
+        <p class="lead">Весь цикл выполняется в одном видимом окне Chrome (порт 9222) — владелец видит каждый клик и ввод в реальном времени.</p>
+      </div>
+      <div class="grid-3">
+        <div class="box"><strong>1. Дедупликация и Аккаунт</strong><p>Проверяет SQLite: уже опубликованные или модерируемые площадки пропускаются. Проверяет здоровье аккаунта.</p></div>
+        <div class="box"><strong>2. Бюджет и согласование</strong><p>Если площадка платная, а владелец не дал согласие — агент не тратит средства и ставит «Действие владельца».</p></div>
+        <div class="box"><strong>3. DOM / AI Vision анализ</strong><p>Открывает страницу, находит все видимые поля, ставит зелёные метки [N] и распознаёт CAPTCHA / SMS / вход.</p></div>
+        <div class="box"><strong>4. Заполнение и загрузка фото</strong><p>Подставляет нужный язык, характеристики и прикрепляет реальные файлы фотографий с диска.</p></div>
+        <div class="box"><strong>5. Отправка или Dry-Run</strong><p>Отправляет форму/XML (либо оставляет заполненный черновик в режиме Dry-Run для финальной проверки).</p></div>
+        <div class="box"><strong>6. Статус, скриншот и ошибки</strong><p>Сохраняет ID подтверждения, ссылку, реальный PNG-скриншот, а любые ошибки — в отдельный центр ошибок.</p></div>
+      </div>
+      <div class="slide-foot"><span>Никакого обхода CAPTCHA и 2FA — только разрешённые сессии, официальные XML-фиды и прозрачный статус</span><span>Слайд 4 / 8</span></div>
+    </section>
+
+    <!-- SLIDE 5 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">Универсальность и масштаб</div>
+        <h2>Не только Испания: любые товары, страны и контролируемый поиск</h2>
+        <p class="lead">Агент выходит за рамки одной квартиры: работает с недвижимостью, электроникой, товарами и услугами на любых маркетплейсах.</p>
+      </div>
+      <div class="grid-2">
+        <div class="box">
+          <strong>Контролируемый AI-поиск площадок (Discovery)</strong>
+          <ul>
+            <li>Вводите нишу (например, «квартиры в Португалии» или «NFC-визитки в Польше и Германии») и список исключений</li>
+            <li>Агент находит релевантные площадки (OLX, Prom, Allegro, eBay, Vinted, Leboncoin, Casa Sapo и др.)</li>
+            <li>Опционально проверяет HTTP-доступность URL — вы сами одобряете добавление в реестр</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>Менеджер любых аккаунтов (Account Vault)</strong>
+          <ul>
+            <li>Подключение любого аккаунта: Chrome CDP, импорт Cookies JSON, API-токен или сессия Playwright</li>
+            <li>Отслеживание здоровья 5 обязательных аккаунтов (WhatsApp, Facebook, TikTok, Instagram, YouTube)</li>
+            <li>Автоматическая пауза при предупреждении или ограничении показов</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Поддержка динамических характеристик позволяет заполнять формы любых маркетплейсов</span><span>Слайд 5 / 8</span></div>
+    </section>
+
+    <!-- SLIDE 6 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">AI Content Studio &amp; Отчётность для сдачи</div>
+        <h2>Продающий контент на 5 языков + Единый Excel на 6 вкладок</h2>
+        <p class="lead">Встроенная студия контента и 1-клик генератор Master Excel `.xlsx` для загрузки на Google Диск.</p>
+      </div>
+      <div class="grid-2">
+        <div class="box">
+          <strong>10x Content Studio</strong>
+          <ul>
+            <li>Кнопка «Случайная демо-квартира в Испании» создаёт полный объект с 3 реальными PNG-фото за 1 секунду</li>
+            <li>Продающие структурированные объявления на ES, EN, DE, FR, RU с ценой за м² и буллитами</li>
+            <li>Готовый Marketing Kit: шаблон рассылки WhatsApp агентствам (ES), пост для групп Facebook и 3 сценария роликов Reels/TikTok/Shorts</li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>Master Excel (.xlsx) — готов для Google Диска</strong>
+          <ul>
+            <li>Вкладка 1: <b>WhatsApp</b> (агентства, контакты, статусы, даты, ответы)</li>
+            <li>Вкладка 2: <b>Facebook</b> (группы, ссылки, статусы публикаций)</li>
+            <li>Вкладка 3: <b>Сайты недвижимости</b> (живой реестр 30 площадок со статусами)</li>
+            <li>Вкладка 4: <b>Социальные сети</b> (3 ролика, 9 публикаций, метрики)</li>
+            <li>Вкладки 5–6: <b>Промежуточные отчёты (каждые 2ч)</b> и <b>Состояние аккаунтов</b></li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Полное соответствие чек-листу сдачи тестового задания</span><span>Слайд 6 / 8</span></div>
+    </section>
+
+    <!-- SLIDE 7 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">Верификация и надёжность</div>
+        <h2>Проверено живыми E2E-тестами Playwright на ПК и телефоне</h2>
+        <p class="lead">Автоматизированный прогон подтвердил работу всех сценариев — от загрузки фото до обработки ошибок и перезагрузки F5.</p>
+      </div>
+      <div class="grid-3">
+        <div class="box">
+          <strong>Реальный Playwright + Фото</strong>
+          <p>Открытие форм в Chromium, DOM-анализ, заполнение 15+ полей, загрузка реальных PNG-файлов и сохранение скриншотов.</p>
+        </div>
+        <div class="box">
+          <strong>Дедупликация и Dry-Run</strong>
+          <p>Повторный запуск пропускает уже поданные площадки. Режим Dry-Run заполняет форму без финальной отправки.</p>
+        </div>
+        <div class="box">
+          <strong>Ошибки и Персистентность</strong>
+          <p>CAPTCHA, SMS, валидация и пауза проблемного аккаунта изолируются в отдельный журнал; F5 не сбрасывает данные.</p>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Тесты находятся в <code>tests/test_real_agent_e2e.py</code> и запускаются одной командой <code>pytest</code></span><span>Слайд 7 / 8</span></div>
+    </section>
+
+    <!-- SLIDE 8 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">Передача и инструкция повторного запуска</div>
+        <h2>Как запустить агента с новым объектом за 2 минуты</h2>
+        <p class="lead">Простая эксплуатация без программиста — облачный деплой на Render.com или локальный запуск в 1 клик.</p>
+      </div>
+      <div class="grid-2">
+        <div class="box">
+          <strong>Запуск с другим объектом / товаром</strong>
+          <ul>
+            <li>1. Нажмите <b>«+ Новый»</b> (или «Случайная демо-квартира в Испании»)</li>
+            <li>2. Загрузите фотографии, отредактируйте цену/параметры и нажмите <b>«AI Авто-перевод»</b></li>
+            <li>3. Отметьте согласование платных размещений и бюджет</li>
+            <li>4. Нажмите <b>«▶ Запустить агента»</b> — наблюдайте живой процесс и скриншоты</li>
+            <li>5. Скачайте <b>Master Excel (.xlsx)</b> и <b>Kyero XML</b></li>
+          </ul>
+        </div>
+        <div class="box">
+          <strong>Развёртывание и безопасность ключей</strong>
+          <ul>
+            <li><b>Render.com:</b> New → Blueprint → репозиторий <code>listing-agent</code> (<code>render.yaml</code> настроен)</li>
+            <li><b>Локально (Windows):</b> <code>Запустити_Chrome_CDP.bat</code> + <code>Запустити_Агента.bat</code></li>
+            <li><b>Безопасность:</b> API-ключи и Cookies хранятся в локальной БД / ENV, в Git не попадают (<code>.gitignore</code>)</li>
+            <li><b>Бэкап:</b> 1-клик экспорт/импорт полного JSON-снимка состояния</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Спасибо! Готово к живой демонстрации прямо в приложении.</span><span>Слайд 8 / 8</span></div>
+    </section>
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let idx = 0;
+    function show(i) {
+      idx = Math.max(0, Math.min(slides.length - 1, i));
+      slides.forEach((s, k) => s.classList.toggle('active', k === idx));
+      document.getElementById('slideCounter').textContent = `${idx + 1} / ${slides.length}`;
+    }
+    function nextSlide() { show(idx + 1); }
+    function prevSlide() { show(idx - 1); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+    });
+  </script>
+</body>
+</html>

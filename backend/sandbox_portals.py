@@ -84,8 +84,8 @@ def render_sandbox_portal_html(portal: dict[str, Any]) -> str:
         const cid = '{'MOD' if is_moderation else 'PUB'}-{pid[:5].upper()}-' + Math.floor(100000 + Math.random()*899999);
         const box = document.getElementById('okBox');
         box.setAttribute('data-vl-confirmation-id', cid);
-        box.innerHTML = '<strong>{"Anuncio enviado a moderación / На модерации" if is_moderation else "Anuncio publicado / Успешно опубликовано"}</strong><br/>'
-          + 'ID: ' + cid + ' | ' + title + ' (€' + price + ') | Photos attached: ' + files;
+        box.textContent = '{"Anuncio enviado a moderación / На модерации" if is_moderation else "Anuncio publicado / Успешно опубликовано"} — ID: '
+          + cid + ' | ' + title + ' (€' + price + ') | Photos attached: ' + files;
         box.style.display = 'block';
         """
     )

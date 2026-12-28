@@ -84,29 +84,33 @@ def generate_multilingual_texts(listing: dict[str, Any], api_key: str = "") -> d
     }
 
 
-# Keyword synonym map for deterministic universal DOM matching (works on ANY site!)
+# Specific rules placed BEFORE generic ones + whole-token matching to prevent false positives
 _FIELD_RULES: list[tuple[str, tuple[str, ...]]] = [
-    ("title", ("title", "titulo", "título", "headline", "objekttitel", "заголовок", "название", "назва", "name", "subject", "ad_title", "titolo")),
-    ("description", ("description", "descripcion", "descripción", "описание", "опис", "beschreibung", "details", "body", "text", "message", "comment")),
-    ("price", ("price", "precio", "prezzo", "kaufpreis", "цена", "ціна", "amount", "cost", "eur", "valor")),
+    ("contact_name", ("contact_name", "seller_name", "your_name", "nombre", "контакт", "имя", "ім'я")),
+    ("email", ("email", "e-mail", "correo", "почта", "пошта")),
+    ("phone", ("phone", "telefono", "teléfono", "mobile", "whatsapp", "телефон", "movil", "móvil")),
+    ("bathrooms", ("bathrooms", "bathroom", "banos", "baños", "baths", "ванные", "ванн")),
+    ("bedrooms", ("bedrooms", "bedroom", "dormitorios", "dormitorio", "habitaciones", "habitacion", "rooms", "zimmer", "спальни", "спальн", "комнат", "beds", "locali")),
+    ("title", ("title", "titulo", "título", "headline", "objekttitel", "заголовок", "название", "назва", "subject", "ad_title", "titolo")),
+    ("description", ("description", "descripcion", "descripción", "описание", "опис", "beschreibung", "details", "body", "comment")),
+    ("price", ("price", "precio", "prezzo", "kaufpreis", "цена", "ціна", "amount", "cost", "valor")),
     ("currency", ("currency", "moneda", "валюта", "währung")),
-    ("category", ("category", "categoria", "категория", "категорія", "rubric", "rubrik", "type", "tipo", "property_type")),
+    ("category", ("category", "categoria", "categoría", "категория", "категорія", "rubric", "rubrik", "property_type")),
     ("condition", ("condition", "estado", "состояние", "стан", "zustand")),
-    ("country", ("country", "pais", "país", "страна", "країна", "land", "nazione")),
+    ("postal_code", ("postal_code", "codigo_postal", "postal", "zip", "plz", "индекс", "індекс")),
+    ("country", ("country", "pais", "país", "страна", "країна", "nazione")),
     ("province", ("province", "provincia", "region", "регион", "область", "bundesland")),
     ("city", ("city", "town", "ciudad", "poblacion", "localidad", "ort", "citta", "город", "місто", "locality")),
     ("district", ("district", "address", "direccion", "dirección", "street", "calle", "район", "адрес", "адреса", "zona")),
-    ("postal_code", ("postal", "zip", "cp", "codigo_postal", "plz", "индекс", "індекс")),
     ("area", ("area", "surface", "superficie", "metros", "m2", "sqm", "wohnflaeche", "площадь", "площа", "size", "mq")),
-    ("bedrooms", ("bedroom", "dormitorio", "habitacion", "rooms", "zimmer", "спальн", "комнат", "кімнат", "beds", "locali")),
-    ("bathrooms", ("bathroom", "bano", "baño", "baths", "ванн")),
     ("floor", ("floor", "planta", "этаж", "поверх", "etage")),
-    ("year", ("year", "ano", "año", "год", "рік", "baujahr")),
+    ("year", ("year", "baujahr", "год", "рік")),
     ("energy", ("energy", "energ", "cee", "epc", "dpe", "энерго")),
-    ("contact_name", ("contact_name", "seller_name", "your_name", "nombre", "имя", "ім'я", "contact")),
-    ("phone", ("phone", "tel", "mobile", "whatsapp", "телефон", "movil", "móvil")),
-    ("email", ("email", "e-mail", "correo", "почта", "пошта", "mail")),
 ]
+
+
+def _token_match(hay: str, kw: str) -> bool:
+    return bool(re.search(r"(?:^|[^a-zа-яёіїє0-9])" + re.escape(kw) + r"(?:$|[^a-zа-яёіїє0-9])", hay))
 
 
 def _extract_canonical_values(listing: dict[str, Any], lang: str) -> dict[str, str]:
@@ -241,13 +245,12 @@ def plan_dom_actions_deterministic(
                 used_ids.add(el_id)
             continue
 
-        # 1. Try canonical semantic rules
+        # 1. Try canonical semantic rules (whole-token matching)
         matched_key = None
         for canon_key, keywords in _FIELD_RULES:
             if not values.get(canon_key):
                 continue
-            if any(kw in hay for kw in keywords):
-                # Avoid matching textarea for short fields or input for description unless explicit
+            if any(_token_match(hay, kw) for kw in keywords):
                 if canon_key == "title" and tag == "textarea":
                     continue
                 matched_key = canon_key
