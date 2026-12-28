@@ -81,6 +81,12 @@ def build_master_xlsx(
         "needs_login": "Потрібен вхід / авторизація",
         "banned": "Заблокований",
     }
+    auth_uk = {
+        "cookies_json": "Cookies JSON",
+        "cdp_session": "Сесія Chrome CDP",
+        "api_token": "API / XML токен",
+        "playwright_session": "Playwright storage_state",
+    }
 
     wa_items = [x for x in channel_items if x["channel"] == "whatsapp"]
     fb_items = [x for x in channel_items if x["channel"] == "facebook"]
@@ -169,7 +175,7 @@ def build_master_xlsx(
                 i,
                 acc["platform_name"],
                 acc.get("login_identifier", ""),
-                acc.get("auth_type", ""),
+                auth_uk.get(acc.get("auth_type", ""), acc.get("auth_type", "")),
                 health_uk.get(acc.get("health_status", ""), acc.get("health_status", "")),
                 acc.get("restrictions_note", ""),
                 dt,

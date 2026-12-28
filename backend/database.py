@@ -28,8 +28,13 @@ def get_conn() -> Iterator[sqlite3.Connection]:
 
 def compute_listing_fingerprint(listing: dict[str, Any]) -> str:
     specs = listing.get("specs") or {}
-    area = specs.get("Площадь (м²)") or specs.get("area") or ""
-    raw = f"{listing.get('id')}|{listing.get('item_type')}|{listing.get('city')}|{listing.get('price')}|{listing.get('currency')}|{area}"
+    area = specs.get("Площа (м²)") or specs.get("Площадь (м²)") or specs.get("area") or ""
+    try:
+        pf = float(listing.get("price") or 0)
+        price_norm = str(int(pf)) if pf.is_integer() else f"{pf:.2f}"
+    except (TypeError, ValueError):
+        price_norm = "0"
+    raw = f"{listing.get('id')}|{listing.get('item_type')}|{listing.get('city')}|{price_norm}|{listing.get('currency')}|{area}"
     return "FP-" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:8].upper()
 
 
@@ -593,22 +598,36 @@ def get_account_raw_for_portal(portal_id: str) -> dict[str, Any] | None:
         return d
 
 
+def get_account_raw(account_id: str) -> dict[str, Any] | None:
+    if not account_id:
+        return None
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        try:
+            d["cookies"] = json.loads(d.get("cookies_json") or "[]")
+        except Exception:
+            d["cookies"] = []
+        return d
+
+
 def upsert_account(payload: dict[str, Any]) -> dict[str, Any]:
     now_ts = int(time.time())
     aid = str(payload.get("id") or f"acc-{now_ts}")
     cookies_raw = payload.get("cookies")
-    if isinstance(cookies_raw, str):
-        cookies_str = cookies_raw.strip() or "[]"
-    elif isinstance(cookies_raw, list):
-        cookies_str = json.dumps(cookies_raw, ensure_ascii=False)
-    else:
-        # Preserve existing cookies if updating status only
-        with get_conn() as conn:
-            old = conn.execute("SELECT cookies_json, api_token, session_file FROM accounts WHERE id = ?", (aid,)).fetchone()
+    with get_conn() as conn:
+        old = conn.execute("SELECT cookies_json, api_token, session_file FROM accounts WHERE id = ?", (aid,)).fetchone()
+        if isinstance(cookies_raw, str) and cookies_raw.strip():
+            cookies_str = cookies_raw.strip()
+        elif isinstance(cookies_raw, list) and (len(cookies_raw) > 0 or not old):
+            cookies_str = json.dumps(cookies_raw, ensure_ascii=False)
+        elif payload.get("clear_cookies"):
+            cookies_str = "[]"
+        else:
             cookies_str = old["cookies_json"] if old else "[]"
 
-    with get_conn() as conn:
-        old = conn.execute("SELECT api_token, session_file FROM accounts WHERE id = ?", (aid,)).fetchone()
         token = str(payload.get("api_token") or (old["api_token"] if old else ""))
         sess_file = str(payload.get("session_file") or (old["session_file"] if old else ""))
         conn.execute(
@@ -819,7 +838,11 @@ def import_full_snapshot(snap: dict[str, Any]) -> dict[str, int]:
                 counts["listings"] += 1
         for idx, p in enumerate(snap.get("portals") or [], start=1):
             if isinstance(p, dict) and p.get("id") and p.get("submit_url"):
-                _insert_portal_row(conn, p, idx)
+                safe_p = dict(p)
+                safe_p.setdefault("name", safe_p["id"])
+                safe_p.setdefault("country", "Європа")
+                safe_p.setdefault("category", "Портал")
+                _insert_portal_row(conn, safe_p, idx)
                 counts["portals"] += 1
         for pub in snap.get("publications") or []:
             if not isinstance(pub, dict) or not pub.get("portal_id"):

@@ -30,7 +30,7 @@ html, body {
   color: var(--text);
   line-height: 1.45;
   -webkit-tap-highlight-color: transparent;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .hidden { display: none !important; }
@@ -45,22 +45,29 @@ a:hover { text-decoration: underline; }
 /* ==================== APP SHELL (DESKTOP SIDEBAR + MOBILE BOTTOM NAV) ==================== */
 .app-shell {
   display: flex;
+  align-items: stretch;
   min-height: 100vh;
 }
 
 .sidebar {
   width: var(--sidebar-w);
   flex-shrink: 0;
+  align-self: stretch;
   background: var(--white);
   border-right: 1px solid var(--green-border);
-  padding: 20px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  padding: 0;
+}
+
+.sidebar-inner {
   position: sticky;
   top: 0;
-  height: 100vh;
+  min-height: 100vh;
+  max-height: 100dvh;
   overflow-y: auto;
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .brand-box {
@@ -109,7 +116,7 @@ a:hover { text-decoration: underline; }
 
 .nav-item {
   width: 100%;
-  height: 44px;
+  height: 40px;
   padding: 0 13px;
   border-radius: 11px;
   border: 1px solid transparent;
@@ -174,6 +181,8 @@ a:hover { text-decoration: underline; }
 }
 
 .sidebar-cdp-card {
+  margin-top: auto;
+  flex-shrink: 0;
   background: var(--bg);
   border: 1px solid var(--green-border);
   border-radius: 13px;
@@ -660,6 +669,8 @@ th, td {
   padding: 8px 8px;
   border-bottom: 1px solid var(--green-soft-2);
   vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 th {
@@ -668,6 +679,43 @@ th {
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.scroll-box thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.log-table {
+  table-layout: fixed;
+}
+
+.import-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: var(--bg);
+  border: 1px solid var(--green-border);
+  border-radius: 12px;
+  flex-wrap: wrap;
+}
+
+.import-bar input {
+  flex: 1;
+  min-width: 220px;
+  height: 36px;
+}
+
+.inspect-box {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  background: var(--green-soft);
+  border: 1px solid var(--green-border);
+  border-radius: 12px;
+  font-size: 12.5px;
 }
 
 tr:last-child td { border-bottom: none; }
@@ -784,6 +832,12 @@ tr:hover td { background: var(--bg); }
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: start;
+}
+
+.error-item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .code-box {

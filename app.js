@@ -15,6 +15,7 @@ let activeCardLang = localStorage.getItem("vl_card_lang") || "uk";
 let currentPage = localStorage.getItem("vl_page") || "dashboard";
 let pollTimer = null;
 let pollInFlight = false;
+let stateReqSeq = 0;
 let cardDirty = false;
 let draftTexts = {};
 let draftSpecs = [];
@@ -95,6 +96,24 @@ function healthBadge(st) {
   }
 }
 
+function authTypeLabel(t) {
+  switch (t) {
+    case "cookies_json": return "Cookies JSON";
+    case "cdp_session": return "Chrome CDP";
+    case "api_token": return "API / XML токен";
+    case "playwright_session": return "Playwright сесія";
+    default: return t || "Сесія";
+  }
+}
+
+function logLevelLabel(lvl) {
+  switch (lvl) {
+    case "error": return "Помилка";
+    case "warn": return "Увага";
+    default: return "Інфо";
+  }
+}
+
 function formatTs(ts) {
   if (!ts) return "—";
   return new Date(ts * 1000).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -116,7 +135,8 @@ function switchPage(page) {
   document.getElementById("page-" + page).classList.remove("hidden");
 
   document.querySelectorAll("#sideNav .nav-item").forEach(b => b.classList.toggle("active", b.dataset.page === page));
-  document.querySelectorAll("#mobileNav .mob-btn").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  const mobPage = (page === "errors" || page === "adapters") ? "settings" : page;
+  document.querySelectorAll("#mobileNav .mob-btn").forEach(b => b.classList.toggle("active", b.dataset.page === mobPage));
 
   if (appState) {
     if (page === "card") { if (!cardDirty) hydrateCardForm(); loadMarketingKit(); }
@@ -139,12 +159,14 @@ function switchPortalsSubTab(sub) {
 // ==================== СИНХРОНІЗАЦІЯ СТАНУ ====================
 async function refreshState(forceHydrateCard = false) {
   if (pollInFlight && !forceHydrateCard) return;
+  const reqId = ++stateReqSeq;
   pollInFlight = true;
   if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
   let nextMs = 6000;
   try {
     const q = activeListingId ? `?listing_id=${encodeURIComponent(activeListingId)}` : "";
     const data = await api("/api/state" + q);
+    if (reqId !== stateReqSeq) return;
     appState = data;
     if (!activeListingId || !data.listings.some(x => x.id === activeListingId)) {
       activeListingId = data.active_listing_id;
@@ -202,9 +224,12 @@ function renderTopbar() {
   const sCdpBtn = document.getElementById("sCdpLaunchBtn");
 
   if (appState.is_cloud) {
-    cdpBadge.textContent = "Хмара";
+    const mode = appState.live?.engine_mode;
+    cdpBadge.textContent = mode === "http_dom" ? "HTTP/DOM" : "Хмара";
     cdpBadge.className = "tag solid";
-    cdpHint.textContent = "Playwright Chromium працює автономно на сервері.";
+    cdpHint.textContent = mode === "http_dom"
+      ? "Активний хмарний HTTP/DOM-рушій аналізу та відправки форм."
+      : "Автономний рушій працює на сервері (Playwright + HTTP/DOM).";
     if (cdpBtn) cdpBtn.classList.add("hidden");
     if (sCdpBtn) sCdpBtn.classList.add("hidden");
   } else if (cdp.connected) {
@@ -274,9 +299,9 @@ function renderDashboard() {
   if (shotUrl !== lastScreenshotRendered) {
     lastScreenshotRendered = shotUrl;
     if (shotUrl && shotUrl !== "#") {
-      shotBox.innerHTML = `<img src="${esc(shotUrl)}" alt="Скріншот Playwright" onclick="openScreenshotModal(${jsAttr(shotUrl)})" />`;
+      shotBox.innerHTML = `<img src="${esc(shotUrl)}" alt="Скріншот агента" onclick="openScreenshotModal(${jsAttr(shotUrl)})" onerror="this.outerHTML='<div class=muted>Файл скріншота недоступний — запустіть агента для оновлення.</div>'" />`;
     } else {
-      shotBox.innerHTML = `<div class="muted">Після запуску агента тут з'явиться реальний скріншот сторінки з Playwright.</div>`;
+      shotBox.innerHTML = `<div class="muted">Після запуску агента тут з'явиться реальний скріншот сторінки.</div>`;
     }
   }
 
@@ -432,6 +457,10 @@ function selectListing(id) {
 }
 
 async function createRandomSpainDemo() {
+  const topBtn = document.getElementById("topRandomBtn");
+  const cardBtn = document.getElementById("cardRandomBtn");
+  if (topBtn) { topBtn.disabled = true; topBtn.textContent = "Пошук..."; }
+  if (cardBtn) { cardBtn.disabled = true; cardBtn.textContent = "Шукаємо реальну квартиру..."; }
   try {
     const res = await api("/api/listings/random-spain", { method: "POST" });
     activeListingId = res.listing.id;
@@ -440,8 +469,38 @@ async function createRandomSpainDemo() {
     await refreshState(true);
     switchPage("card");
     loadMarketingKit();
-    showToast(`Створено демо-квартиру: ${res.listing.name} (+ 3 фото)`);
+    const phCnt = (res.listing.photos || []).length;
+    const src = (res.listing.specs || {})["Портал-джерело"] || "Іспанія";
+    showToast(`Завантажено реальну квартиру (${src}): ${phCnt} фото`);
   } catch (e) { showToast(e.message); }
+  finally {
+    if (topBtn) { topBtn.disabled = false; topBtn.textContent = "+ Реальна квартира"; }
+    if (cardBtn) { cardBtn.disabled = false; cardBtn.textContent = "Реальна квартира (Іспанія + фото)"; }
+  }
+}
+
+async function importListingFromUrl() {
+  const inp = document.getElementById("importListingUrl");
+  const btn = document.getElementById("importUrlBtn");
+  const url = (inp?.value || "").trim();
+  if (!url) return showToast("Вставте посилання на оголошення (https://...)");
+  if (btn) { btn.disabled = true; btn.textContent = "Імпорт..."; }
+  try {
+    const res = await api("/api/listings/import-url", {
+      method: "POST",
+      body: JSON.stringify({ url, max_photos: 6 }),
+    });
+    activeListingId = res.listing.id;
+    saveUiPref("vl_listing_id", activeListingId);
+    setCardDirty(false);
+    if (inp) inp.value = "";
+    await refreshState(true);
+    loadMarketingKit();
+    showToast(`Імпортовано: ${res.listing.name} (фото: ${res.photos_downloaded || 0})`);
+  } catch (e) { showToast(e.message); }
+  finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Імпортувати по URL"; }
+  }
 }
 
 async function createNewListing() {
@@ -557,15 +616,18 @@ function syncCurrentLangDraft() {
 function renderPhotos(item) {
   const photos = item.photos || [];
   document.getElementById("photoCountTag").textContent = `${photos.length} фото`;
-  document.getElementById("photoGrid").innerHTML = photos.map(ph => `
+  document.getElementById("photoGrid").innerHTML = photos.map(ph => {
+    const u = safeUrl(ph.url);
+    return `
     <div class="photo-tile">
-      <img src="${esc(safeUrl(ph.url))}" alt="${esc(ph.name)}" />
+      <img src="${esc(u)}" alt="${esc(ph.name)}" style="cursor:zoom-in;" onclick="openScreenshotModal(${jsAttr(u)})" onerror="this.style.opacity='0.35'" />
       <div class="photo-tile-foot">
         <span title="${esc(ph.name)}">${esc((ph.name || "").slice(0, 12))}</span>
         <button class="btn btn-ghost btn-sm" style="height:24px;padding:0 6px;" onclick="deletePhoto(${jsAttr(ph.filename)})">✕</button>
       </div>
     </div>
-  `).join("");
+  `;
+  }).join("");
 }
 
 async function uploadPhotos(event) {
@@ -634,18 +696,21 @@ async function saveListingForm(silent = false) {
     await refreshState(true);
     loadMarketingKit();
     if (!silent) showToast("Картку збережено в базі");
-  } catch (e) { showToast(e.message); }
+    return true;
+  } catch (e) { showToast(e.message); return false; }
 }
 
 async function saveAndLaunch() {
-  await saveListingForm(true);
+  const ok = await saveListingForm(true);
+  if (!ok) return;
   switchPage("dashboard");
   startOrStopAgent();
 }
 
 async function aiTranslateListing() {
   try {
-    await saveListingForm(true);
+    const ok = await saveListingForm(true);
+    if (!ok) return;
     await api(`/api/listings/${encodeURIComponent(activeListingId)}/translate`, { method: "POST" });
     await refreshState(true);
     showToast("Згенеровано продаючі тексти на 5 мовах");
@@ -712,11 +777,12 @@ function renderReportsAndAccounts() {
     return `
       <tr>
         <td><strong>${esc(a.platform_name)}</strong><div class="muted">${esc(a.login_identifier || "—")}</div></td>
-        <td><span class="tag white">${esc(a.auth_type)}</span>${a.cookies_count ? `<div class="muted">${a.cookies_count} cookies</div>` : ""}</td>
+        <td><span class="tag white">${esc(authTypeLabel(a.auth_type))}</span>${a.cookies_count ? `<div class="muted">${a.cookies_count} cookies</div>` : ""}</td>
         <td><span class="${hb.cls}">${esc(hb.label)}</span><div class="muted">${esc(a.restrictions_note || "")}</div></td>
         <td class="muted">${formatTs(a.last_checked_ts)}</td>
         <td>
           <div class="action-bar" style="gap:4px;flex-wrap:nowrap;">
+            <button class="btn btn-ghost btn-sm" onclick="testAccountConnection(${jsAttr(a.id)})" title="Перевірити підключення наживо">Тест</button>
             <button class="btn btn-ghost btn-sm" onclick="cycleAccountHealth(${jsAttr(a.id)})" title="Змінити статус перевірки">Статус</button>
             <button class="btn btn-ghost btn-sm" onclick="deleteAccount(${jsAttr(a.id)})" title="Видалити">✕</button>
           </div>
@@ -780,6 +846,15 @@ async function cycleAccountHealth(id) {
       body: JSON.stringify(Object.assign({}, acc, { health_status: next, restrictions_note: notes[next] })),
     });
     showToast(`${acc.platform_name} — ${healthBadge(next).label}`);
+    refreshState();
+  } catch (e) { showToast(e.message); }
+}
+
+async function testAccountConnection(id) {
+  showToast("Перевіряємо підключення акаунта...");
+  try {
+    const res = await api(`/api/accounts/${encodeURIComponent(id)}/test`, { method: "POST" });
+    showToast(res.note || "Перевірку акаунта завершено");
     refreshState();
   } catch (e) { showToast(e.message); }
 }
@@ -916,6 +991,31 @@ function renderPortalsTable() {
   }).join("") || `<tr><td colspan="7" class="muted">Майданчиків за фільтром не знайдено</td></tr>`;
 }
 
+async function inspectPortalUrl() {
+  const inp = document.getElementById("inspectUrlInput");
+  const btn = document.getElementById("inspectUrlBtn");
+  const box = document.getElementById("inspectResultBox");
+  const url = (inp?.value || "").trim();
+  if (!url) return showToast("Введіть URL порталу для перевірки");
+  if (btn) { btn.disabled = true; btn.textContent = "Аналіз..."; }
+  try {
+    const res = await api("/api/portals/inspect-url", { method: "POST", body: JSON.stringify({ url }) });
+    const fields = (res.sample_fields || []).map(f => f.label || f.name || f.tag).filter(Boolean).slice(0, 8);
+    box.classList.remove("hidden");
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <strong>${esc(res.title || res.url)}</strong>
+        <span class="tag solid">HTTP ${Number(res.http_status || 0)} · Полів: ${Number(res.inputs_count || 0)}</span>
+      </div>
+      <div>${esc(res.summary)}</div>
+      ${fields.length ? `<div class="muted" style="margin-top:5px;">Знайдені поля: ${esc(fields.join(", "))}</div>` : ""}
+    `;
+  } catch (e) { showToast(e.message); }
+  finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Перевірити URL"; }
+  }
+}
+
 async function deletePortal(pid) {
   try {
     await api(`/api/portals/${encodeURIComponent(pid)}`, { method: "DELETE" });
@@ -946,7 +1046,7 @@ async function runDiscovery() {
         <td>${esc(c.country)}<br/><span class="tag">${esc(c.category)}</span></td>
         <td><strong>${esc(c.cost)}</strong><div class="muted">${esc(c.terms)}</div></td>
         <td><span class="tag white">${esc(c.source || "Каталог")}</span>${c.http_status !== undefined ? `<div class="muted">HTTP: ${c.http_status || "timeout"}</div>` : ""}</td>
-        <td><button class="btn btn-sm" onclick="approveDiscovered(${idx})">+ До реєстру</button></td>
+        <td><button class="btn btn-sm" id="discAddBtn-${idx}" onclick="approveDiscovered(${idx})">+ До реєстру</button></td>
       </tr>
     `).join("") || `<tr><td colspan="5" class="muted">Нових майданчиків не знайдено</td></tr>`;
     showToast(`Знайдено кандидатів: ${lastDiscovered.length}`);
@@ -957,16 +1057,23 @@ async function runDiscovery() {
 async function approveDiscovered(idx) {
   const item = lastDiscovered[idx];
   if (!item) return;
+  const btn = document.getElementById(`discAddBtn-${idx}`);
+  if (btn) btn.disabled = true;
   try {
     await api("/api/portals", { method: "POST", body: JSON.stringify(item) });
+    if (btn) btn.textContent = "Додано";
     showToast(`Додано до реєстру: ${item.name}`);
     refreshState();
-  } catch (e) { showToast(e.message); }
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    showToast(e.message);
+  }
 }
 
 // ==================== ПОМИЛКИ ТА ЛОГИ ====================
 function renderErrorsAndLogs() {
   const errs = appState.errors || [];
+  const portalIds = new Set((appState.portals || []).map(p => p.id));
   const box = document.getElementById("errorsList");
   box.innerHTML = errs.length ? errs.map(e => `
     <div class="error-item">
@@ -981,7 +1088,7 @@ function renderErrorsAndLogs() {
       </div>
       <div class="action-bar">
         ${e.screenshot_path ? `<button class="btn btn-ghost btn-sm" onclick="openScreenshotModal(${jsAttr(safeUrl(e.screenshot_path))})">Скріншот</button>` : ""}
-        <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(e.portal_id)})">Повторити</button>
+        ${portalIds.has(e.portal_id) ? `<button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(e.portal_id)})">Повторити</button>` : ""}
         ${!e.resolved ? `<button class="btn btn-sm" onclick="markErrorResolved(${Number(e.id)})">Вирішено</button>` : `<span class="tag solid">Вирішено</span>`}
       </div>
     </div>
@@ -989,7 +1096,7 @@ function renderErrorsAndLogs() {
 
   const logs = appState.logs || [];
   document.getElementById("fullLogsBody").innerHTML = logs.map(l => `
-    <tr><td class="muted" style="white-space:nowrap;">${formatTs(l.created_ts)}</td><td><strong>${esc(l.portal_name)}</strong></td><td><span class="tag ${l.level === "error" ? "dashed" : "white"}">${esc(l.level)}</span></td><td>${esc(l.message)}</td></tr>
+    <tr><td class="muted" style="white-space:nowrap;">${formatTs(l.created_ts)}</td><td><strong>${esc(l.portal_name)}</strong></td><td><span class="tag ${l.level === "error" ? "dashed" : "white"}">${esc(logLevelLabel(l.level))}</span></td><td>${esc(l.message)}</td></tr>
   `).join("") || `<tr><td colspan="4" class="muted">Журнал порожній</td></tr>`;
 }
 
@@ -1042,13 +1149,14 @@ async function addCustomPortal() {
   } catch (e) { msg.textContent = e.message; showToast(e.message); }
 }
 
-function exportMasterXlsx() { window.location.href = `/api/export/master_report.xlsx?listing_id=${encodeURIComponent(activeListingId)}`; }
-function exportCSV() { window.location.href = `/api/export/report.csv?listing_id=${encodeURIComponent(activeListingId)}`; }
-function exportJSON() { window.location.href = `/api/export/report.json?listing_id=${encodeURIComponent(activeListingId)}`; }
-function exportKyeroXML() { window.location.href = `/api/export/kyero.xml?listing_id=${encodeURIComponent(activeListingId)}`; }
-function exportOpenImmoXML() { window.location.href = `/api/export/openimmo.xml?listing_id=${encodeURIComponent(activeListingId)}`; }
+function exportMasterXlsx() { window.location.href = `/api/export/master_report.xlsx?listing_id=${encodeURIComponent(activeListingId || "")}`; }
+function exportCSV() { if (!activeListingId) return showToast("Оберіть картку"); window.location.href = `/api/export/report.csv?listing_id=${encodeURIComponent(activeListingId)}`; }
+function exportJSON() { if (!activeListingId) return showToast("Оберіть картку"); window.location.href = `/api/export/report.json?listing_id=${encodeURIComponent(activeListingId)}`; }
+function exportKyeroXML() { if (!activeListingId) return showToast("Оберіть картку"); window.location.href = `/api/export/kyero.xml?listing_id=${encodeURIComponent(activeListingId)}`; }
+function exportOpenImmoXML() { if (!activeListingId) return showToast("Оберіть картку"); window.location.href = `/api/export/openimmo.xml?listing_id=${encodeURIComponent(activeListingId)}`; }
 function downloadPlaywrightScript() {
-  const pid = document.getElementById("inspectorSelect").value;
+  const pid = document.getElementById("inspectorSelect")?.value;
+  if (!pid || !activeListingId) return showToast("Оберіть картку та майданчик");
   window.location.href = `/api/export/playwright/${encodeURIComponent(pid)}.py?listing_id=${encodeURIComponent(activeListingId)}`;
 }
 
@@ -1102,8 +1210,10 @@ async function restoreBackup(event) {
 
 // ==================== МОДАЛКА ====================
 function openScreenshotModal(url) {
-  document.getElementById("modalTitle").textContent = "Скріншот із Playwright";
-  document.getElementById("modalBody").innerHTML = `<img src="${esc(url)}" style="width:100%;border-radius:10px;border:1px solid var(--green-border);" />`;
+  const safe = safeUrl(url);
+  if (safe === "#") return showToast("Зображення недоступне");
+  document.getElementById("modalTitle").textContent = "Перегляд зображення";
+  document.getElementById("modalBody").innerHTML = `<img src="${esc(safe)}" style="width:100%;border-radius:10px;border:1px solid var(--green-border);" onerror="this.outerHTML='<div class=muted>Файл зображення недоступний.</div>'" />`;
   document.getElementById("modalBackdrop").classList.remove("hidden");
 }
 
@@ -1124,8 +1234,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const cardPage = document.getElementById("page-card");
   if (cardPage) {
-    cardPage.addEventListener("input", () => setCardDirty(true));
-    cardPage.addEventListener("change", () => setCardDirty(true));
+    const markDirtyIfCardField = (e) => {
+      if (e.target && (e.target.id === "photoFileInput" || e.target.id === "importListingUrl")) return;
+      setCardDirty(true);
+    };
+    cardPage.addEventListener("input", markDirtyIfCardField);
+    cardPage.addEventListener("change", markDirtyIfCardField);
   }
 
   const dz = document.getElementById("photoDropZone");

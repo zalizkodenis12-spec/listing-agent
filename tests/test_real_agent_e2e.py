@@ -1,14 +1,16 @@
 """
-VerdeList AI v3.0 — 14 Real Live E2E Tests (FastAPI + SQLite + Real Playwright Chromium).
-Verifies: 30 portals, Idealista/Fotocasa hard-block, universal product, real PNG uploads,
+VerdeList AI v5.0 — 18 Real Live E2E Tests (FastAPI + SQLite + Real Playwright Chromium + HTTP/DOM Fallback + Real Scraped Spanish Photos).
+Verifies: 30 portals, Idealista/Fotocasa hard-block, universal product, real uploads + XSS guard,
 real Playwright form fill & screenshots, deduplication, CAPTCHA/SMS/validation error center,
-paid consent, controlled discovery, Dry-Run, random Spain apartment + 10x Content Studio,
-Accounts Vault (Cookies + auto-pause on warning), 6-sheet Master Excel .xlsx, Backup/Restore, and Presentation.
+paid consent, controlled discovery, Dry-Run, REAL Spanish apartment finder (live HD JPEGs + 0 emojis),
+Universal URL Importer + SSRF guard, Accounts Vault + Live Connection Tester, Layer-3 HTTP/DOM Fallback Engine,
+6-sheet Master Excel .xlsx, Kyero/OpenImmo real Ukrainian area XML, Backup/Restore, and Presentation.
 """
 from __future__ import annotations
 
 import base64
 import io
+import os
 import socket
 import subprocess
 import sys
@@ -21,6 +23,9 @@ import httpx
 import pytest
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT_DIR))
+
+from backend.agent.photo_fetcher import is_real_non_blank_photo
 
 TINY_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
@@ -85,7 +90,7 @@ def test_02_universal_listing_crud_real_photo_upload_and_rich_translation(live_s
     payload = {
         "id": item_id,
         "item_type": "product",
-        "name": "Наушники Sony WH-1000XM5 (EU)",
+        "name": "Навушники Sony WH-1000XM5 (EU)",
         "price": 279,
         "currency": "EUR",
         "country": "Poland",
@@ -93,8 +98,8 @@ def test_02_universal_listing_crud_real_photo_upload_and_rich_translation(live_s
         "province": "Mazowieckie",
         "postal_code": "00-001",
         "category_hint": "Electronics > Headphones",
-        "condition": "Новый",
-        "specs": {"Бренд": "Sony", "Материал": "Экокожа", "Цвет": "Чёрный"},
+        "condition": "Новий",
+        "specs": {"Бренд": "Sony", "Матеріал": "Екошкіра", "Колір": "Чорний"},
         "contact_name": "Denis Test",
         "seller_type": "private",
         "phone": "+48 500 123 456",
@@ -121,6 +126,11 @@ def test_02_universal_listing_crud_real_photo_upload_and_rich_translation(live_s
     for lang in ("uk", "es", "en", "de", "fr"):
         assert len(texts[lang]["description"]) > 60
 
+    # Marketing kit for non-real-estate product must NOT talk about Spanish apartments
+    kit = httpx.get(f"{live_server}/api/listings/{item_id}/marketing-kit", timeout=10).json()["kit"]
+    assert "Sony" in kit["facebook_post"]
+    assert "квартира в Іспанії" not in kit["facebook_post"]
+
 
 def test_03_real_playwright_fills_spanish_apartment_and_persists_live_state(live_server: str):
     httpx.post(
@@ -140,12 +150,13 @@ def test_03_real_playwright_fills_spanish_apartment_and_persists_live_state(live
     assert results["pisos"]["status"] == "published"
     assert results["habitaclia"]["status"] == "moderation"
     assert len(results["pisos"]["filled_fields"]) >= 8
+    # Verify Ukrainian 'Площа (м²)' was ACTUALLY filled into the form!
+    assert any(f.startswith("area=") for f in results["pisos"]["filled_fields"])
     assert any("photos(" in f for f in results["pisos"]["filled_fields"])
 
     shot_url = results["pisos"]["screenshot_path"]
     assert len(httpx.get(f"{live_server}{shot_url}", timeout=5).content) > 5000
 
-    # Verify persistent live state stored in SQLite
     st = httpx.get(f"{live_server}/api/state?listing_id=item-alicante-01", timeout=10).json()
     assert st["live"]["processed"] == 2
     assert st["live"]["last_screenshot_url"].startswith("/screenshots/")
@@ -197,7 +208,7 @@ def test_06_paid_consent_enforcement_and_owner_resolution(live_server: str):
 def test_07_controlled_discovery_and_non_spain_product_playwright(live_server: str):
     r_disc = httpx.post(
         f"{live_server}/api/discovery",
-        json={"query": "NFC визитки и электроника", "countries": "Украина, Польша, Германия", "exclusions": "idealista,fotocasa", "probe_live": False},
+        json={"query": "NFC візитки та електроніка", "countries": "Україна, Польща, Німеччина", "exclusions": "idealista,fotocasa", "probe_live": False},
         timeout=15,
     )
     assert r_disc.status_code == 200
@@ -239,30 +250,42 @@ def test_08_dry_run_mode_fills_without_submitting(live_server: str):
 
 def test_09_real_xml_csv_json_and_playwright_exports(live_server: str):
     r_kyero = httpx.get(f"{live_server}/api/export/kyero.xml?listing_id=item-alicante-01", timeout=10)
-    assert ET.fromstring(r_kyero.text).findtext("./kyero/feed_version") == "3"
-    assert "<openimmo>" in httpx.get(f"{live_server}/api/export/openimmo.xml?listing_id=item-alicante-01", timeout=10).text
+    root = ET.fromstring(r_kyero.text)
+    assert root.findtext("./kyero/feed_version") == "3"
+    # Verify real Ukrainian 'Площа (м²)' = 92 exported instead of hardcoded 90!
+    assert root.findtext("./property/surface_area/built") == "92"
+
+    r_openimmo = httpx.get(f"{live_server}/api/export/openimmo.xml?listing_id=item-alicante-01", timeout=10)
+    assert "<openimmo>" in r_openimmo.text
+    assert "<wohnflaeche>92</wohnflaeche>" in r_openimmo.text
+
     assert "Pisos.com" in httpx.get(f"{live_server}/api/export/report.csv?listing_id=item-alicante-01", timeout=10).text
     assert len(httpx.get(f"{live_server}/api/export/report.json?listing_id=item-alicante-01", timeout=10).json()["portals"]) >= 30
     assert "connect_over_cdp" in httpx.get(f"{live_server}/api/export/playwright/pisos.py?listing_id=item-alicante-01", timeout=10).text
 
 
-def test_10_random_spain_apartment_and_marketing_kit(live_server: str):
-    r = httpx.post(f"{live_server}/api/listings/random-spain", timeout=10)
+def test_10_real_spanish_apartment_finder_downloads_genuine_hd_photos(live_server: str):
+    r = httpx.post(f"{live_server}/api/listings/random-spain", timeout=35)
     assert r.status_code == 200
     item = r.json()["listing"]
-    assert len(item["photos"]) == 3
-    assert "EUR/m²" in item["texts"]["es"]["description"] or "EUR/м²" in item["texts"]["uk"]["description"]
-    # Confirm real PNG photo on disk served via HTTP
-    r_img = httpx.get(f"{live_server}{item['photos'][0]['url']}", timeout=5)
-    assert r_img.status_code == 200
-    assert r_img.content[:8] == b"\x89PNG\r\n\x1a\n"
+    assert 3 <= len(item["photos"]) <= 6
+    assert "Портал-джерело" in item["specs"]
+    assert "Джерело (URL)" in item["specs"]
+
+    # Confirm downloaded photos are GENUINE high-res photographic JPEGs/WebPs/PNGs (NEVER blank boxes!)
+    for ph in item["photos"][:3]:
+        r_img = httpx.get(f"{live_server}{ph['url']}", timeout=10)
+        assert r_img.status_code == 200
+        meta = is_real_non_blank_photo(r_img.content)
+        assert meta is not None, f"Photo {ph['name']} failed real photographic validation!"
+        ext, w, h = meta
+        assert w >= 400 and h >= 260 and len(r_img.content) >= 12000
 
     r_kit = httpx.get(f"{live_server}/api/listings/{item['id']}/marketing-kit", timeout=10)
     assert r_kit.status_code == 200
     kit = r_kit.json()["kit"]
     assert "Hola" in kit["whatsapp_es"]
     assert len(kit["video_scripts"]) == 3
-    # Verify strictly ZERO emojis in generated marketing copy
     all_copy = kit["whatsapp_es"] + kit["facebook_post"] + " ".join(
         s["title"] + s["hook"] + s["body"] + s["cta"] for s in kit["video_scripts"]
     )
@@ -272,8 +295,7 @@ def test_10_random_spain_apartment_and_marketing_kit(live_server: str):
     httpx.delete(f"{live_server}/api/listings/{item['id']}", timeout=5)
 
 
-def test_11_accounts_vault_cookies_and_warning_autopause(live_server: str):
-    # Connect custom account with Cookies JSON for tucasa
+def test_11_accounts_vault_cookies_preserved_and_warning_autopause(live_server: str):
     r_acc = httpx.post(
         f"{live_server}/api/accounts",
         json={
@@ -291,8 +313,8 @@ def test_11_accounts_vault_cookies_and_warning_autopause(live_server: str):
     assert r_acc.status_code == 200
     assert r_acc.json()["account"]["cookies_count"] == 1
 
-    # Now mark account as 'warning' -> automation MUST auto-pause (TZ guardrail!)
-    httpx.post(
+    # Updating status with empty cookies MUST preserve existing cookies!
+    r_upd = httpx.post(
         f"{live_server}/api/accounts",
         json={
             "id": "acc-test-tucasa",
@@ -302,10 +324,14 @@ def test_11_accounts_vault_cookies_and_warning_autopause(live_server: str):
             "auth_type": "cookies_json",
             "login_identifier": "owner@tucasa.es",
             "health_status": "warning",
-            "restrictions_note": "Обнаружено ограничение показов",
+            "cookies": "",
+            "restrictions_note": "Виявлено обмеження показів",
         },
         timeout=5,
     )
+    assert r_upd.status_code == 200
+    assert r_upd.json()["account"]["cookies_count"] == 1
+
     r_run = httpx.post(
         f"{live_server}/api/runs/start",
         json={"listing_id": "item-alicante-01", "portal_ids": ["tucasa"], "force_retry": True, "use_sandbox_urls": True, "sync": True, "headless": True},
@@ -315,6 +341,10 @@ def test_11_accounts_vault_cookies_and_warning_autopause(live_server: str):
     res = r_run.json()["results"][0]
     assert res["status"] == "owner_action"
     assert res["confirmation_id"].startswith("ACC-HOLD-")
+
+    # resolve-owner MUST NOT override ACC-HOLD while account is still warning!
+    r_res = httpx.post(f"{live_server}/api/runs/resolve-owner?listing_id=item-alicante-01", timeout=5)
+    assert r_res.json()["skipped_paused"] >= 1
 
     httpx.delete(f"{live_server}/api/accounts/acc-test-tucasa", timeout=5)
 
@@ -360,3 +390,123 @@ def test_14_presentation_deck_served(live_server: str):
     assert r.status_code == 200
     assert "VerdeList AI" in r.text
     assert r.text.count('<section class="slide') == 8
+
+
+def test_15_universal_url_importer_and_ssrf_protection(live_server: str):
+    # SSRF block on loopback / internal URLs
+    assert httpx.post(f"{live_server}/api/listings/import-url", json={"url": "http://127.0.0.1:8000/"}, timeout=5).status_code == 400
+    assert httpx.post(f"{live_server}/api/listings/import-url", json={"url": "http://localhost/admin"}, timeout=5).status_code == 400
+
+    # Live import from green-acres.es public search/listing page
+    r_imp = httpx.post(
+        f"{live_server}/api/listings/import-url",
+        json={"url": "https://www.green-acres.es/property-for-sale/alicante", "max_photos": 4},
+        timeout=30,
+    )
+    assert r_imp.status_code == 200
+    data = r_imp.json()
+    assert data["ok"] is True
+    assert data["listing"]["name"]
+    assert data["photos_downloaded"] >= 1
+    httpx.delete(f"{live_server}/api/listings/{data['listing']['id']}", timeout=5)
+
+
+def test_16_live_url_inspector_and_account_tester(live_server: str):
+    r_insp = httpx.post(
+        f"{live_server}/api/portals/inspect-url",
+        json={"url": "https://www.green-acres.es/property-for-sale/alicante"},
+        timeout=20,
+    )
+    assert r_insp.status_code == 200
+    assert r_insp.json()["http_status"] == 200
+
+    # Account live connection tester
+    r_acc = httpx.post(
+        f"{live_server}/api/accounts",
+        json={
+            "id": "acc-live-test-01",
+            "platform_name": "Green-Acres Account",
+            "portal_id": "green_acres",
+            "category": "portal",
+            "auth_type": "cookies_json",
+            "login_identifier": "test@green-acres.es",
+            "health_status": "needs_login",
+        },
+        timeout=5,
+    )
+    assert r_acc.status_code == 200
+    r_test = httpx.post(f"{live_server}/api/accounts/acc-live-test-01/test", timeout=20)
+    assert r_test.status_code == 200
+    assert r_test.json()["ok"] is True
+    httpx.delete(f"{live_server}/api/accounts/acc-live-test-01", timeout=5)
+
+
+def test_17_http_dom_fallback_engine_when_chromium_absent():
+    """Simulates Render native Python without Chromium binary — verifies ZERO crash and full real form submission!"""
+    port = _free_port()
+    base_url = f"http://127.0.0.1:{port}"
+    env = dict(os.environ)
+    env["VERDELIST_FORCE_HTTP_FALLBACK"] = "1"
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", str(port)],
+        cwd=str(ROOT_DIR),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=env,
+    )
+    try:
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            try:
+                if httpx.get(f"{base_url}/health", timeout=1.5).status_code == 200:
+                    break
+            except Exception:
+                time.sleep(0.25)
+
+        r = httpx.post(
+            f"{base_url}/api/runs/start",
+            json={
+                "listing_id": "item-alicante-01",
+                "portal_ids": ["pisos", "habitaclia", "wallapop", "rightmove_overseas"],
+                "force_retry": True,
+                "use_sandbox_urls": True,
+                "sync": True,
+            },
+            timeout=30,
+        )
+        assert r.status_code == 200
+        results = {x["portal_id"]: x for x in r.json()["results"]}
+        assert results["pisos"]["status"] == "published"
+        assert results["habitaclia"]["status"] == "moderation"
+        assert results["wallapop"]["status"] == "owner_action"
+        assert results["rightmove_overseas"]["status"] == "error"
+        # Verify visual PNG snapshot was generated even in HTTP fallback mode!
+        shot_url = results["pisos"]["screenshot_path"]
+        r_shot = httpx.get(f"{base_url}{shot_url}", timeout=5)
+        assert r_shot.status_code == 200
+        assert r_shot.content[:8] == b"\x89PNG\r\n\x1a\n"
+        assert len(r_shot.content) > 4000
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+
+
+def test_18_upload_xss_security_and_invalid_input_validation(live_server: str):
+    # Reject SVG/HTML masquerading as photo upload (stored XSS protection)
+    r_xss = httpx.post(
+        f"{live_server}/api/listings/item-alicante-01/photos",
+        files=[("files", ("evil.svg", b"<svg onload=alert(1)></svg>", "image/svg+xml"))],
+        timeout=5,
+    )
+    assert r_xss.status_code == 400
+
+    # Reject non-numeric price cleanly with HTTP 400 (never 500)
+    r_bad = httpx.post(
+        f"{live_server}/api/listings",
+        json={"id": "bad-price", "name": "Test", "price": "not-a-number"},
+        timeout=5,
+    )
+    assert r_bad.status_code == 400

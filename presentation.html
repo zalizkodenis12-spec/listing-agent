@@ -275,6 +275,7 @@
     function nextSlide() { show(idx + 1); }
     function prevSlide() { show(idx - 1); }
     document.addEventListener('keydown', e => {
+      if (e.target && (e.target.tagName === 'BUTTON' || e.target.tagName === 'A' || e.target.tagName === 'INPUT')) return;
       if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
       if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
     });
@@ -323,10 +324,12 @@
         }
 
         const stMap = { published: 'Опубліковано', moderation: 'На модерації', owner_action: 'Дія власника', error: 'Помилка' };
+        const authMap = { cookies_json: 'Cookies JSON', cdp_session: 'Chrome CDP', api_token: 'API / XML токен', playwright_session: 'Playwright сесія' };
+        const healthMap = { active: 'Активний', limited: 'Обмеження', warning: 'Попередження (Пауза)', banned: 'Бан (Пауза)', needs_login: 'Потрібен вхід' };
         document.getElementById('s3Table').innerHTML = portals.slice(0, 15).map((p, i) => {
           const pub = pubs[p.id];
           return `<tr><td>${i + 1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.country)}</td><td>${esc(p.method)}</td><td>${esc(stMap[pub?.status] || 'Очікує')}</td><td>${esc(pub?.confirmation_id || '—')}</td></tr>`;
-        }).join('');
+        }).join('') + (portals.length > 15 ? `<tr><td colspan="6" style="color:var(--muted);text-align:center;">Показано перші 15 із ${portals.length} майданчиків (повний список в Excel)</td></tr>` : '');
 
         document.getElementById('s5Summary').textContent = live.last_ai_summary || 'Останній запуск ще не виконувався — запустіть агента в системі для живого скріншота.';
         if (live.last_screenshot_url) {
@@ -335,7 +338,7 @@
         document.getElementById('s5Logs').innerHTML = logs.slice(0, 7).map(l => `<li><b>${esc(l.portal_name)}:</b> ${esc(l.message)}</li>`).join('') || '<li>Журнал поки порожній</li>';
 
         document.getElementById('s6Accounts').innerHTML = accounts.length
-          ? accounts.slice(0, 8).map(a => `<li><b>${esc(a.platform_name)}</b> (${esc(a.auth_type)}) — статус: ${esc(a.health_status)}</li>`).join('')
+          ? accounts.slice(0, 8).map(a => `<li><b>${esc(a.platform_name)}</b> (${esc(authMap[a.auth_type] || a.auth_type)}) — статус: ${esc(healthMap[a.health_status] || a.health_status)}</li>`).join('')
           : '<li>Підключених акаунтів поки немає (додаються у вкладці «Акаунти і звіти»).</li>';
 
         document.getElementById('s6Errors').innerHTML = errors.length

@@ -4,13 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
   <title>VerdeList AI — Універсальний AI-агент розміщення оголошень</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="app-shell">
     <!-- ==================== DESKTOP LEFT SIDEBAR ==================== -->
     <aside class="sidebar">
+      <div class="sidebar-inner">
       <div class="brand-box">
         <div class="brand-mark">V</div>
         <div>
@@ -79,6 +80,7 @@
         <div id="cdpHint" class="muted">Єдине вікно браузера для роботи агента.</div>
         <button id="cdpLaunchBtn" class="btn btn-sm btn-block" onclick="launchChromeCDP()">Відкрити вікно Chrome</button>
       </div>
+      </div>
     </aside>
 
     <!-- ==================== MAIN CONTENT ==================== -->
@@ -92,7 +94,7 @@
           </div>
           <div class="topbar-select-wrap">
             <select id="listingSelect" onchange="selectListing(this.value)"></select>
-            <button class="btn btn-ghost btn-sm" onclick="createRandomSpainDemo()" title="Згенерувати готову квартиру в Іспанії з 3 фото">+ Демо-квартира</button>
+            <button id="topRandomBtn" class="btn btn-ghost btn-sm" onclick="createRandomSpainDemo()" title="Знайти реальну квартиру в Іспанії з живими фото">+ Реальна квартира</button>
           </div>
           <span id="liveStatusPill" class="pill hidden"><span class="dot pulse"></span> Працює</span>
         </div>
@@ -135,7 +137,7 @@
                 <p id="liveStepText" class="card-sub">Стан, прогрес та останній скріншот зберігаються в базі навіть після перезавантаження сторінки.</p>
               </div>
               <div class="action-bar">
-                <select id="runTargetMode" style="width: 255px;" onchange="saveUiPref('vl_run_mode', this.value)">
+                <select id="runTargetMode" style="width: min(100%, 275px);" onchange="saveUiPref('vl_run_mode', this.value)">
                   <option value="sandbox">Режим: Живий Playwright (30 тестових форм)</option>
                   <option value="live">Режим: Реальні URL (Chrome CDP / XML)</option>
                 </select>
@@ -188,8 +190,8 @@
                 <button class="btn btn-ghost btn-sm" onclick="switchPage('errors')">Усі помилки</button>
               </div>
               <div class="table-wrap scroll-box">
-                <table>
-                  <thead><tr><th>Час</th><th>Майданчик</th><th>Подія</th></tr></thead>
+                <table class="log-table">
+                  <thead><tr><th style="width:72px;">Час</th><th style="width:112px;">Майданчик</th><th>Подія</th></tr></thead>
                   <tbody id="miniLogsBody"></tbody>
                 </table>
               </div>
@@ -234,15 +236,20 @@
             <div class="card-head">
               <div>
                 <h2>Картка оголошення та AI Content Studio</h2>
-                <p class="card-sub">Поля захищені від перезапису під час редагування. Можна згенерувати демо-квартиру в Іспанії в 1 клік.</p>
+                <p class="card-sub">Завантажуйте власні фото, імпортуйте будь-яке оголошення за URL або підтягніть реальну квартиру в Іспанії в 1 клік.</p>
               </div>
               <div class="action-bar">
                 <span id="dirtyBadge" class="tag white hidden">Не збережено</span>
                 <span id="cardFingerprintTag" class="tag">Ключ: —</span>
-                <button class="btn btn-sm" onclick="createRandomSpainDemo()">Випадкова квартира (Іспанія + фото)</button>
+                <button id="cardRandomBtn" class="btn btn-sm" onclick="createRandomSpainDemo()">Реальна квартира (Іспанія + фото)</button>
                 <button class="btn btn-ghost btn-sm" onclick="createNewListing()">+ Порожня картка</button>
                 <button class="btn btn-ghost btn-sm" onclick="deleteActiveListing()">Видалити</button>
               </div>
+            </div>
+
+            <div class="import-bar">
+              <input id="importListingUrl" type="url" autocomplete="off" placeholder="Вставте URL оголошення (pisos.com, green-acres.es, будь-який сайт або маркетплейс)..." />
+              <button id="importUrlBtn" class="btn btn-sm" onclick="importListingFromUrl()">Імпортувати по URL</button>
             </div>
 
             <div class="grid-2">
@@ -385,6 +392,12 @@
             </div>
 
             <div id="sub-registry">
+              <div class="import-bar">
+                <input id="inspectUrlInput" type="url" autocomplete="off" placeholder="Живий інспектор форми: вставте URL будь-якого порталу для перевірки полів, CAPTCHA та логіну..." />
+                <button id="inspectUrlBtn" class="btn btn-ghost btn-sm" onclick="inspectPortalUrl()">Перевірити URL</button>
+              </div>
+              <div id="inspectResultBox" class="inspect-box hidden"></div>
+
               <div class="filter-grid">
                 <input id="fSearch" type="text" placeholder="Пошук за назвою, країною, URL..." oninput="renderPortalsTable()" />
                 <select id="fRegion" onchange="renderPortalsTable()">
@@ -471,7 +484,7 @@
               <button class="btn btn-sm" onclick="exportMasterXlsx()">Завантажити Excel (.xlsx — 6 вкладок)</button>
             </div>
 
-            <div class="grid-2" style="margin-bottom:14px;">
+            <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:4px;">
               <div class="card" style="padding:14px;background:var(--bg);">
                 <h3 style="margin-bottom:10px;">+ Підключити акаунт / сесію</h3>
                 <div class="grid-2" style="gap:8px;">
@@ -497,14 +510,14 @@
                   </div>
                   <div class="field"><label class="field-label">API-токен (якщо API)</label><input id="accToken" type="password" placeholder="Опціонально" /></div>
                 </div>
-                <div class="field"><label class="field-label">Cookies JSON (масив із розширення Cookie-Editor, опціонально)</label><textarea id="accCookies" rows="3" placeholder='[{"name":"session_id","value":"...","domain":".pisos.com","path":"/"}]'></textarea></div>
+                <div class="field"><label class="field-label">Cookies JSON (масив із розширення Cookie-Editor, опціонально)</label><textarea id="accCookies" rows="2" placeholder='[{"name":"session_id","value":"...","domain":".pisos.com","path":"/"}]'></textarea></div>
                 <div class="field"><label class="field-label">Примітка перевірки / обмежень</label><input id="accNote" value="Перевірено, обмежень показів та блокувань немає" /></div>
                 <button class="btn btn-sm" onclick="saveAccount()">Зберегти підключення</button>
               </div>
 
               <div class="table-wrap scroll-box">
                 <table>
-                  <thead><tr><th>Акаунт</th><th>Спосіб</th><th>Статус</th><th>Перевірка</th><th></th></tr></thead>
+                  <thead><tr><th>Акаунт</th><th>Спосіб</th><th>Статус</th><th>Перевірка</th><th style="width:175px;">Дії</th></tr></thead>
                   <tbody id="accountsTableBody"></tbody>
                 </table>
               </div>
@@ -593,8 +606,8 @@
               <button class="btn btn-ghost btn-sm" onclick="clearLogs()">Очистити логи</button>
             </div>
             <div class="table-wrap scroll-box">
-              <table>
-                <thead><tr><th>Час</th><th>Майданчик</th><th>Рівень</th><th>Повідомлення</th></tr></thead>
+              <table class="log-table">
+                <thead><tr><th style="width:82px;">Час</th><th style="width:140px;">Майданчик</th><th style="width:84px;">Рівень</th><th>Повідомлення</th></tr></thead>
                 <tbody id="fullLogsBody"></tbody>
               </table>
             </div>
@@ -729,7 +742,7 @@
                   <button class="btn" onclick="saveSettings()">Зберегти налаштування</button>
                   <button class="btn btn-ghost" onclick="downloadBackup()">Бекап бази (JSON)</button>
                   <button class="btn btn-ghost" onclick="document.getElementById('backupFileIn').click()">Відновити бекап</button>
-                  <input id="backupFileIn" type="file" accept="application/json" class="hidden" onchange="restoreBackup(event)" />
+                  <input id="backupFileIn" type="file" accept=".json,application/json" class="hidden" onchange="restoreBackup(event)" />
                 </div>
               </div>
             </div>
