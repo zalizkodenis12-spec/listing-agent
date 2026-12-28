@@ -30,7 +30,7 @@
         <button class="nav-item" data-page="card" onclick="switchPage('card')">
           <span class="nav-item-left">
             <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-            Карточка и AI контент
+            Карточка и контент
           </span>
         </button>
 
@@ -39,15 +39,13 @@
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/></svg>
             Площадки и поиск
           </span>
-          <span id="navPortalsCount" class="nav-badge">30</span>
         </button>
 
         <button class="nav-item" data-page="reports" onclick="switchPage('reports')">
           <span class="nav-item-left">
             <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
-            Аккаунты и Отчёты
+            Аккаунты и отчёты
           </span>
-          <span id="navAccountsCount" class="nav-badge">7</span>
         </button>
 
         <button class="nav-item" data-page="errors" onclick="switchPage('errors')">
@@ -55,7 +53,6 @@
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             Ошибки и логи
           </span>
-          <span id="navErrorsCount" class="nav-badge">0</span>
         </button>
 
         <button class="nav-item" data-page="adapters" onclick="switchPage('adapters')">
@@ -68,20 +65,19 @@
         <button class="nav-item" data-page="settings" onclick="switchPage('settings')">
           <span class="nav-item-left">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            Браузер и деплой
+            Браузер
           </span>
         </button>
       </nav>
 
-      <!-- Live Single-Window Chrome CDP Control -->
+      <!-- Live Browser Status Control -->
       <div class="sidebar-cdp-card">
         <div class="cdp-title">
-          <span>Окно Chrome (CDP)</span>
-          <span id="cdpBadge" class="tag dashed">Оффлайн</span>
+          <span id="cdpCardTitle">Браузер Playwright</span>
+          <span id="cdpBadge" class="tag dashed">Проверка...</span>
         </div>
-        <div id="cdpHint" class="muted">Единое окно Chrome для живой работы Playwright.</div>
-        <button class="btn btn-sm btn-block" onclick="launchChromeCDP()">Открыть окно Chrome</button>
-        <a class="btn btn-ghost btn-sm btn-block" href="/presentation" target="_blank">Открыть презентацию ↗</a>
+        <div id="cdpHint" class="muted">Единое окно браузера для работы агента.</div>
+        <button id="cdpLaunchBtn" class="btn btn-sm btn-block" onclick="launchChromeCDP()">Открыть окно Chrome</button>
       </div>
     </aside>
 
@@ -96,15 +92,13 @@
           </div>
           <div class="topbar-select-wrap">
             <select id="listingSelect" onchange="selectListing(this.value)"></select>
-            <button class="btn btn-ghost btn-sm" onclick="createRandomSpainDemo()" title="Сгенерировать реалистичную квартиру в Испании с 3 фото и 5 языками">✦ Демо-квартира</button>
+            <button class="btn btn-ghost btn-sm" onclick="createRandomSpainDemo()" title="Сгенерировать готовую квартиру в Испании с 3 фото">+ Демо-квартира</button>
           </div>
-          <span id="liveStatusPill" class="pill"><span class="dot"></span> Готов</span>
+          <span id="liveStatusPill" class="pill hidden"><span class="dot pulse"></span> Работает</span>
         </div>
 
         <div class="topbar-actions">
-          <button id="heroRunBtn" class="btn btn-hero" onclick="startOrStopAgent()">▶ Запустить агента</button>
-          <button class="btn btn-ghost" onclick="exportMasterXlsx()" title="Скачать 6-вкладочный Excel для Google Диска">↓ Excel (6 вкл.)</button>
-          <a class="btn btn-ghost" href="/presentation" target="_blank">Презентация</a>
+          <button id="heroRunBtn" class="btn btn-hero" onclick="startOrStopAgent()">Запустить агента</button>
         </div>
       </header>
 
@@ -685,70 +679,61 @@
           </div>
         </section>
 
-        <!-- ==================== PAGE 7: BROWSER, SETTINGS, BACKUP & DEPLOY ==================== -->
+        <!-- ==================== PAGE 7: BROWSER & SETTINGS ==================== -->
         <section id="page-settings" class="page-view hidden" style="display:flex;flex-direction:column;gap:16px;">
           <div class="card" style="padding:12px 16px;">
             <div class="action-bar" style="justify-content:space-between;">
               <div>
-                <strong style="color:var(--green-dark);">Быстрые разделы для мобильной версии</strong>
-                <div class="muted">Адаптеры, XML-фиды, презентация и полный бэкап базы</div>
+                <strong style="color:var(--green-dark);">Дополнительные разделы</strong>
+                <div class="muted">Адаптеры площадок, XML-фиды и журнал ошибок</div>
               </div>
               <div class="action-bar">
                 <button class="btn btn-ghost btn-sm" onclick="switchPage('adapters')">Адаптеры и XML</button>
                 <button class="btn btn-ghost btn-sm" onclick="switchPage('errors')">Ошибки и логи</button>
-                <a class="btn btn-sm" href="/presentation" target="_blank">Презентация ↗</a>
               </div>
             </div>
           </div>
 
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-head">
-                <div><h2>Настройки Playwright, Chrome CDP и AI</h2><p class="card-sub">Все настройки сохраняются в SQLite</p></div>
-              </div>
-              <div class="field">
-                <label class="field-label">URL локального Chrome CDP</label>
-                <div style="display:flex;gap:8px;">
-                  <input id="sCdpUrl" type="text" placeholder="http://127.0.0.1:9222" />
-                  <button class="btn btn-ghost" onclick="launchChromeCDP()">Открыть Chrome</button>
-                </div>
-              </div>
-              <div class="grid-2" style="gap:10px;">
-                <div class="field"><label class="field-label">Скорость набора текста</label>
-                  <select id="sTypingSpeed"><option value="fast">Быстрая</option><option value="normal">Обычная</option><option value="human">Человеческая</option></select>
-                </div>
-                <div class="field"><label class="field-label">Режим без CDP</label>
-                  <select id="sBrowserMode"><option value="cdp_or_visible">Видимое окно Chromium</option><option value="headless">Фоновый (Headless / Render)</option></select>
-                </div>
-              </div>
-              <div class="field">
-                <label class="field-label">Gemini API Key (опционально — для AI Vision и AI Discovery)</label>
-                <input id="sGeminiKey" type="password" placeholder="Оставьте пустым, чтобы не менять" />
-                <div id="sGeminiHint" class="muted"></div>
-              </div>
-              <div class="field"><label class="field-label">Запрещённые площадки (через запятую)</label><input id="sExcluded" type="text" value="idealista,fotocasa" /></div>
-              <label class="check-box" style="margin-bottom:14px;">
-                <input id="sDryRun" type="checkbox" />
-                <span><strong style="color:var(--green-dark);">Режим черновика (Dry-Run)</strong><br/><span class="muted">Заполняет форму и грузит фото без финального нажатия «Опубликовать».</span></span>
-              </label>
-              <div class="action-bar">
-                <button class="btn" onclick="saveSettings()">Сохранить настройки</button>
-                <button class="btn btn-ghost" onclick="downloadBackup()">↓ Бэкап базы (JSON)</button>
-                <button class="btn btn-ghost" onclick="document.getElementById('backupFileIn').click()">↑ Восстановить бэкап</button>
-                <input id="backupFileIn" type="file" accept="application/json" class="hidden" onchange="restoreBackup(event)" />
-              </div>
+          <div class="card">
+            <div class="card-head">
+              <div><h2>Настройки браузера Playwright, Chrome CDP и AI</h2><p class="card-sub">Все параметры сохраняются в базе данных и применяются к новым запускам</p></div>
             </div>
-
-            <div class="card">
-              <div class="card-head">
-                <div><h2>Деплой на Render.com и локальный запуск</h2><p class="card-sub">Полная инструкция для передачи заказчику</p></div>
-                <span class="tag solid">Render.com</span>
+            <div class="grid-2">
+              <div>
+                <div class="field">
+                  <label class="field-label">URL локального Chrome CDP</label>
+                  <div style="display:flex;gap:8px;">
+                    <input id="sCdpUrl" type="text" placeholder="http://127.0.0.1:9222" autocomplete="off" />
+                    <button id="sCdpLaunchBtn" class="btn btn-ghost" onclick="launchChromeCDP()">Открыть Chrome</button>
+                  </div>
+                </div>
+                <div class="grid-2" style="gap:10px;">
+                  <div class="field"><label class="field-label">Скорость набора текста</label>
+                    <select id="sTypingSpeed"><option value="fast">Быстрая</option><option value="normal">Обычная</option><option value="human">Человеческая</option></select>
+                  </div>
+                  <div class="field"><label class="field-label">Режим без CDP</label>
+                    <select id="sBrowserMode"><option value="cdp_or_visible">Видимое окно Chromium</option><option value="headless">Фоновый (Headless)</option></select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label">Gemini API Key (опционально — для AI Vision и AI Discovery)</label>
+                  <input id="sGeminiKey" type="password" autocomplete="new-password" placeholder="Оставьте пустым, чтобы не менять" />
+                  <div id="sGeminiHint" class="muted"></div>
+                </div>
               </div>
-              <ul class="arch-list">
-                <li><strong>1. Деплой на Render.com</strong>New → Blueprint → репозиторий <code>zalizkodenis12-spec/listing-agent</code>. Файл <code>render.yaml</code> настроен. Для сохранения данных между перезапусками Render Free используйте кнопку «↓ Бэкап базы (JSON)».</li>
-                <li><strong>2. Локальный запуск с единым окном Chrome</strong>Запустите <code>Запустити_Chrome_CDP.bat</code> и <code>Запустити_Агента.bat</code> — увидите каждое действие Playwright в реальном времени.</li>
-                <li><strong>3. Сдача тестового задания</strong>Скачайте <b>Master Excel (.xlsx — 6 вкладок)</b>, загрузите на Google Диск с доступом «Все, у кого есть ссылка», откройте <b>/presentation</b> для демонстрации.</li>
-              </ul>
+              <div>
+                <div class="field"><label class="field-label">Запрещённые площадки (через запятую)</label><input id="sExcluded" type="text" value="idealista,fotocasa" autocomplete="off" /></div>
+                <label class="check-box" style="margin-bottom:14px;">
+                  <input id="sDryRun" type="checkbox" />
+                  <span><strong style="color:var(--green-dark);">Режим черновика (Dry-Run)</strong><br/><span class="muted">Заполняет форму и загружает фото без финального нажатия «Опубликовать».</span></span>
+                </label>
+                <div class="action-bar">
+                  <button class="btn" onclick="saveSettings()">Сохранить настройки</button>
+                  <button class="btn btn-ghost" onclick="downloadBackup()">Бэкап базы (JSON)</button>
+                  <button class="btn btn-ghost" onclick="document.getElementById('backupFileIn').click()">Восстановить бэкап</button>
+                  <input id="backupFileIn" type="file" accept="application/json" class="hidden" onchange="restoreBackup(event)" />
+                </div>
+              </div>
             </div>
           </div>
         </section>

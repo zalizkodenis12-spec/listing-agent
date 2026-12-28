@@ -31,9 +31,10 @@ from .agent.exporters import (
     generate_playwright_script,
 )
 from .agent.xlsx_exporter import build_master_xlsx
-from .config import BASE_DIR, EXCLUDED_DEFAULT, SCREENSHOTS_DIR, UPLOADS_DIR
+from .config import BASE_DIR, EXCLUDED_DEFAULT, IS_RENDER, SCREENSHOTS_DIR, UPLOADS_DIR
 from .database import (
     add_channel_item,
+    add_error_log,
     add_interim_report,
     add_run_log,
     clear_error_logs,
@@ -162,6 +163,7 @@ async def api_state(listing_id: str = Query(default="")):
 
     return {
         "ok": True,
+        "is_cloud": IS_RENDER,
         "active_listing_id": active_id,
         "listings": listings,
         "portals": portals,
@@ -545,10 +547,19 @@ async def api_cdp_status():
 
 @app.post("/api/cdp/launch")
 def api_cdp_launch(start_url: str = Query(default="https://www.pisos.com/publicar-anuncio/")):
+    if IS_RENDER:
+        msg = "Сервер запущен в облаке (Render): Playwright Chromium работает автономно на сервере без локального окна Chrome."
+        add_run_log("Браузер", msg, level="info")
+        return {"ok": True, "cloud": True, "message": msg}
     cdp_url = get_settings().get("cdp_url", "http://127.0.0.1:9222")
     port = urlparse(cdp_url).port or 9222
     res = launch_chrome_cdp(port=port, start_url=start_url)
-    add_run_log("Chrome CDP", res.get("message") or res.get("error") or "Запуск Chrome")
+    if not res.get("ok"):
+        err_txt = res.get("error") or "Не удалось запустить Chrome CDP"
+        add_error_log(listing_id="", portal_id="chrome_cdp", portal_name="Chrome CDP", error_code="CDP_LAUNCH_FAILED", message=err_txt)
+        add_run_log("Chrome CDP", err_txt, level="error")
+    else:
+        add_run_log("Chrome CDP", res.get("message") or "Chrome запущен")
     return res
 
 

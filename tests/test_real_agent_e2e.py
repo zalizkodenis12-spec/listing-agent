@@ -262,6 +262,12 @@ def test_10_random_spain_apartment_and_marketing_kit(live_server: str):
     kit = r_kit.json()["kit"]
     assert "Hola" in kit["whatsapp_es"]
     assert len(kit["video_scripts"]) == 3
+    # Verify strictly ZERO emojis in generated marketing copy
+    all_copy = kit["whatsapp_es"] + kit["facebook_post"] + " ".join(
+        s["title"] + s["hook"] + s["body"] + s["cta"] for s in kit["video_scripts"]
+    )
+    for ch in all_copy:
+        assert ord(ch) < 0x1F300 and ch not in "☀️✨✅🔥🏠💶📐🛏⚡", f"Emoji found: {ch}"
 
     httpx.delete(f"{live_server}/api/listings/{item['id']}", timeout=5)
 

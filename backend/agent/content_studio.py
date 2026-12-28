@@ -71,8 +71,9 @@ def generate_rich_multilingual_texts(listing: dict[str, Any], api_key: str = "")
 
             client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=20000))
             prompt = (
-                "Ты топовый копирайтер по недвижимости в Испании и европейским маркетплейсам.\n"
-                "Создай сильные, структурированные, продающие заголовки и развернутые описания с буллитами и призывом к действию на 5 языках: es, en, de, fr, ru.\n"
+                "Ты сильный копирайтер по недвижимости в Испании и европейским маркетплейсам.\n"
+                "Напиши живые, естественные, продающие заголовки и описания на 5 языках: es, en, de, fr, ru.\n"
+                "СТРОГОЕ ПРАВИЛО: НИ ОДНОГО СМАЙЛИКА ИЛИ ЭМОДЗИ В ТЕКСТЕ! Пиши как живой человек-продавец, с конкретикой, выгодами и понятным призывом к действию.\n"
                 "Верни СТРОГО JSON формата: "
                 '{"es":{"title":"...","description":"..."},"en":...,"de":...,"fr":...,"ru":...}.\n'
                 f"Карточка: {json.dumps({k: v for k, v in listing.items() if k != 'photos'}, ensure_ascii=False)}"
@@ -219,7 +220,7 @@ def generate_rich_multilingual_texts(listing: dict[str, Any], api_key: str = "")
 
 
 def generate_marketing_kit(listing: dict[str, Any]) -> dict[str, Any]:
-    """Generates ready-to-use WhatsApp outreach, Facebook group post, and 3 short-video scripts."""
+    """Generates human, high-converting, strictly emoji-free outreach, Facebook post, and 3 video scripts."""
     price = f"{int(float(listing.get('price') or 0)):,} {listing.get('currency', 'EUR')}".replace(",", " ")
     city = listing.get("city", "Alicante")
     district = listing.get("district") or city
@@ -230,37 +231,36 @@ def generate_marketing_kit(listing: dict[str, Any]) -> dict[str, Any]:
     contact = f"{listing.get('contact_name', '')} ({listing.get('phone', '')})".strip()
 
     whatsapp_es = (
-        f"Hola, equipo. Soy {listing.get('contact_name', 'propietario')}. "
-        f"Tenemos a la venta un piso de {beds} dormitorios ({area} m²) en {district}, {city} por {price} "
-        f"({extras}). Documentación lista. ¿Trabajan con compradores internacionales en esta zona? "
-        f"Puedo enviar ficha completa, fotos y condiciones de colaboración."
+        f"Hola, buenas tardes. Soy {listing.get('contact_name', 'propietario')}. "
+        f"Tengo a la venta un piso de {beds} dormitorios y {area} m² en {district}, {city}, por {price} "
+        f"({extras}). Toda la documentación está al día y lista para firma. "
+        f"Si trabajan con compradores en esta zona, puedo compartir la ficha completa, fotos reales y condiciones de colaboración."
     )
     facebook_post = (
-        f"☀️ ПРОДАЖА В ИСПАНИИ · {city} ({district})\n"
-        f"🏠 {listing.get('name')}\n"
-        f"💶 Цена: {price} | 📐 {area} м² | 🛏 {beds} спальни\n"
-        f"✨ {extras}\n\n"
-        f"Документы готовы, доступен онлайн-просмотр и полная презентация объекта. "
-        f"Пишите в личные сообщения или WhatsApp: {contact}."
+        f"Продается квартира в Испании — {city}, {district}.\n\n"
+        f"{listing.get('name')}. Площадь {area} м², {beds} спальни, цена {price}. "
+        f"Из главного: {extras}. Квартира в отличном состоянии, документы полностью готовы к сделке без скрытых нюансов.\n\n"
+        f"Могу провести живой видеопоказ в удобное время, скинуть планировку и точный расчёт расходов на оформление. "
+        f"По всем вопросам пишите в личные сообщения или напрямую в WhatsApp: {contact}."
     )
     video_scripts = [
         {
-            "title": "Ролик #1 — Быстрый тур «Сколько стоит квартира у моря в Испании?» (30 сек)",
-            "hook": f"0–3 сек: «Вот что можно купить в {city} за {price} в 2026 году — смотрим за 25 секунд!»",
-            "body": f"3–22 сек: Быстрая нарезка: терраса → светлая гостиная {area} м² → {beds} спальни → комплекс ({extras}). Титры с ценой и расстоянием до моря.",
-            "cta": "22–30 сек: «Напиши в директ слово «ИСПАНИЯ» — пришлю планировку, расчёт налогов и ссылку на объект».",
+            "title": "Ролик 1 — Короткий обзор объекта с реальной ценой (30 сек)",
+            "hook": f"0-3 сек: Показываем террасу/гостиную. Текст голосом: «Вот такую квартиру в {city} сейчас можно забрать за {price} — без посреднических накруток».",
+            "body": f"3-22 сек: Спокойный проход по комнатам: площадь {area} м², {beds} спальни, {extras}. На экране чистые титры с метражом, районом ({district}) и ценой.",
+            "cta": "22-30 сек: «Если ищете вариант для жизни или сдачи в Испании — напишите в директ, отправлю планировку и полную информацию по сделке».",
         },
         {
-            "title": "Ролик #2 — Инвестиционный разбор доходности в евро (40 сек)",
-            "hook": f"0–4 сек: «Почему инвесторы из Европы выбирают {city}, а не перегретые курорты?»",
-            "body": f"4–32 сек: Разбор цифр по объекту: вход {price}, {area} м², круглогодичный спрос, ориентир 5.5–6.8% годовых, готовый энергосертификат и прозрачная сделка.",
-            "cta": "32–40 сек: «Сохрани видео и напиши в комментарии «РАСЧЁТ» — отправлю полную карточку объекта».",
+            "title": "Ролик 2 — Честный разбор экономики и доходности в евро (40 сек)",
+            "hook": f"0-4 сек: «Сколько реально приносит квартира за {price} в {city}, если сдавать её круглый год?»",
+            "body": f"4-32 сек: Показываем реальные цифры: {area} м², район {district}, ориентир по аренде 5.5-6.8% годовых, готовый энергосертификат и прозрачные налоги при покупке.",
+            "cta": "32-40 сек: «Напишите в комментарии или личку — вышлю подробную карточку объекта и расчёт окупаемости».",
         },
         {
-            "title": "Ролик #3 — 3 ошибки при покупке квартиры в Испании (35 сек)",
-            "hook": "0–3 сек: «3 вещи, которые обязательно проверить ДО задатка за квартиру в Испании!»",
-            "body": f"3–27 сек: 1) Энергосертификат (CEE) и кадастр; 2) Реальная ликвидность района ({district}); 3) Полные расходы сделки. Пример проверенной квартиры за {price}.",
-            "cta": "27–35 сек: «Подписывайся — в профиле ссылка на проверенный объект и чек-лист покупателя».",
+            "title": "Ролик 3 — 3 вещи, которые стоит проверить до задатка в Испании (35 сек)",
+            "hook": "0-3 сек: «Три момента, которые экономят тысячи евро при покупке квартиры в Испании».",
+            "body": f"3-27 сек: 1) Энергосертификат и кадастровый номер; 2) Реальная ликвидность района ({district}); 3) Полный бюджет с налогами и нотариусом. Показываем пример готовой квартиры за {price}.",
+            "cta": "27-35 сек: «Сохраните видео, чтобы не потерять, и пишите в директ, если нужен проверенный вариант с готовыми документами».",
         },
     ]
     return {

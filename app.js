@@ -186,33 +186,40 @@ function renderTopbar() {
   const heroBtn = document.getElementById("heroRunBtn");
   const statusPill = document.getElementById("liveStatusPill");
   if (live.running) {
-    heroBtn.textContent = "⏹ Остановить агента";
+    heroBtn.textContent = "Остановить агента";
     heroBtn.classList.add("running");
     statusPill.innerHTML = `<span class="dot pulse"></span> Работает (${live.processed}/${live.total})`;
     statusPill.className = "pill solid";
   } else {
-    heroBtn.textContent = `▶ Запустить (${(appState.portals || []).length})`;
+    heroBtn.textContent = "Запустить агента";
     heroBtn.classList.remove("running");
-    statusPill.innerHTML = `<span class="dot"></span> Готов`;
-    statusPill.className = "pill";
+    statusPill.className = "pill hidden";
   }
-
-  document.getElementById("navPortalsCount").textContent = (appState.portals || []).length;
-  document.getElementById("navAccountsCount").textContent = (appState.accounts || []).length;
-  const unresolvedErrors = (appState.errors || []).filter(e => !e.resolved).length;
-  document.getElementById("navErrorsCount").textContent = unresolvedErrors;
 
   const cdp = appState.cdp || {};
   const cdpBadge = document.getElementById("cdpBadge");
   const cdpHint = document.getElementById("cdpHint");
-  if (cdp.connected) {
+  const cdpBtn = document.getElementById("cdpLaunchBtn");
+  const sCdpBtn = document.getElementById("sCdpLaunchBtn");
+
+  if (appState.is_cloud) {
+    cdpBadge.textContent = "Облако";
+    cdpBadge.className = "tag solid";
+    cdpHint.textContent = "Playwright Chromium работает автономно на сервере.";
+    if (cdpBtn) cdpBtn.classList.add("hidden");
+    if (sCdpBtn) sCdpBtn.classList.add("hidden");
+  } else if (cdp.connected) {
     cdpBadge.textContent = "Подключено";
     cdpBadge.className = "tag solid";
     cdpHint.textContent = `${cdp.browser || "Chrome"} • Вкладок: ${cdp.tabs_count || 0}`;
+    if (cdpBtn) cdpBtn.classList.remove("hidden");
+    if (sCdpBtn) sCdpBtn.classList.remove("hidden");
   } else {
     cdpBadge.textContent = "Оффлайн";
     cdpBadge.className = "tag dashed";
-    cdpHint.textContent = "Единое окно Chrome для живой работы Playwright.";
+    cdpHint.textContent = "Откройте Chrome CDP для работы в одном видимом окне.";
+    if (cdpBtn) cdpBtn.classList.remove("hidden");
+    if (sCdpBtn) sCdpBtn.classList.remove("hidden");
   }
 }
 
@@ -692,7 +699,7 @@ function renderReportsAndAccounts() {
   }
 
   const accs = appState.accounts || [];
-  document.getElementById("accountsTableBody").innerHTML = accs.map(a => {
+  document.getElementById("accountsTableBody").innerHTML = accs.length ? accs.map(a => {
     const hb = healthBadge(a.health_status);
     return `
       <tr>
@@ -702,13 +709,13 @@ function renderReportsAndAccounts() {
         <td class="muted">${formatTs(a.last_checked_ts)}</td>
         <td>
           <div class="action-bar" style="gap:4px;flex-wrap:nowrap;">
-            <button class="btn btn-ghost btn-sm" onclick="cycleAccountHealth(${jsAttr(a.id)})" title="Обновить статус проверки">✓</button>
+            <button class="btn btn-ghost btn-sm" onclick="cycleAccountHealth(${jsAttr(a.id)})" title="Обновить статус проверки">Статус</button>
             <button class="btn btn-ghost btn-sm" onclick="deleteAccount(${jsAttr(a.id)})" title="Удалить">✕</button>
           </div>
         </td>
       </tr>
     `;
-  }).join("");
+  }).join("") : `<tr><td colspan="5" class="muted">Нет подключённых аккаунтов. Добавьте свой реальный аккаунт, Cookies JSON или API-токен в форме слева.</td></tr>`;
 
   const reps = appState.interim_reports || [];
   document.getElementById("reportsTableBody").innerHTML = reps.map(r => `
@@ -1095,6 +1102,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   const savedSub = localStorage.getItem("vl_portals_subtab");
   if (savedSub) switchPortalsSubTab(savedSub);
+
+  // Disable browser address/autofill popups across all app inputs
+  document.querySelectorAll("input, textarea").forEach(el => {
+    if (!el.getAttribute("autocomplete")) el.setAttribute("autocomplete", "off");
+  });
 
   // Protect ALL Card inputs from being overwritten by background polling
   const cardPage = document.getElementById("page-card");

@@ -213,62 +213,10 @@ def init_db() -> None:
             for item in DEFAULT_LISTINGS:
                 _upsert_listing_row(conn, item, now_ts)
 
-        # Pre-seed mandatory TZ social & messenger accounts for Account Health Monitor
-        if conn.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 0:
-            seed_accounts = [
-                ("acc-whatsapp", "WhatsApp Business", "", "social", "cdp_session", "Подключите рабочий номер", "active", "Доступна отправка сообщений, ограничений нет"),
-                ("acc-facebook", "Facebook", "", "social", "cdp_session", "Подключите аккаунт FB", "active", "Публикации в группах доступны, предупреждений нет"),
-                ("acc-tiktok", "TikTok", "", "social", "cdp_session", "@account_tiktok", "active", "Рекомендации и показы без ограничений"),
-                ("acc-instagram", "Instagram", "", "social", "cdp_session", "@account_instagram", "active", "Reels и посты видны, статус аккаунта зелёный"),
-                ("acc-youtube", "YouTube", "", "social", "cdp_session", "YouTube Shorts Channel", "active", "Канал активен, страйков и ограничений нет"),
-                ("acc-pisos", "Pisos.com (Портал)", "pisos", "portal", "playwright_session", "Сессия браузера", "needs_login", "Нажмите «Войти» или импортируйте Cookies"),
-                ("acc-kyero", "Kyero XML Feed", "kyero", "portal", "api_token", "XML Feed Endpoint", "active", "Использует /api/export/kyero.xml"),
-            ]
-            for aid, pname, pid, cat, atype, ident, hst, note in seed_accounts:
-                conn.execute(
-                    """
-                    INSERT OR IGNORE INTO accounts (
-                        id, platform_name, portal_id, category, auth_type,
-                        login_identifier, health_status, restrictions_note, last_checked_ts, updated_ts
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (aid, pname, pid, cat, atype, ident, hst, note, now_ts, now_ts),
-                )
+        # Accounts start clean — only real user-connected accounts are stored here.
+        # (No fake placeholder social/portal accounts pre-seeded.)
 
-        # Pre-seed initial report & channel template rows for the 4-tab Master Excel
-        if conn.execute("SELECT COUNT(*) FROM interim_reports").fetchone()[0] == 0:
-            conn.execute(
-                """
-                INSERT INTO interim_reports (report_label, done_summary, result_summary, in_progress, sheet_url, created_ts)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    "Старт (00:00) — Приступил к работе",
-                    "Развёрнут универсальный AI-агент VerdeList AI, собран реестр 30 европейских и испанских площадок (исключены Idealista и Fotocasa), настроены шаблоны карточек, аккаунтов и единого Excel-отчёта.",
-                    "30 площадок верифицированы, E2E-тесты Playwright пройдены, XML/CSV/XLSX экспорт готов.",
-                    "Прогон размещения по реестру, заполнение вкладок WhatsApp / Facebook / Соцсети, финальная проверка аккаунтов.",
-                    "",
-                    now_ts,
-                ),
-            )
-
-        if conn.execute("SELECT COUNT(*) FROM channel_items").fetchone()[0] == 0:
-            dt_str = time.strftime("%Y-%m-%d %H:%M")
-            seed_channels = [
-                ("whatsapp", "Costa Blanca Homes (Пример агентства)", "+34 600 111 222", "Не отправлено", dt_str, "—", "Добавьте реальные агентства и обновите статус после отправки"),
-                ("facebook", "Property for Sale in Spain — Expat Group", "https://www.facebook.com/groups/spainproperty", "В работе", dt_str, "—", "Укажите ссылку на опубликованный пост после размещения"),
-                ("socials", "Ролик #1 (Тур по квартире + цена и локация)", "TikTok / Instagram Reels / YouTube Shorts", "Сценарий готов", dt_str, "Просмотры: 0 | Лайки: 0", "Сгенерирован в AI Content Studio; вставьте 3 ссылки после публикации"),
-                ("socials", "Ролик #2 (Разбор инвестиционной доходности в Испании)", "TikTok / Instagram Reels / YouTube Shorts", "Сценарий готов", dt_str, "Просмотры: 0 | Лайки: 0", "Связан с анализом конкурентов; вставьте 3 ссылки после публикации"),
-                ("socials", "Ролик #3 (Чек-лист покупки квартиры у моря в Испании)", "TikTok / Instagram Reels / YouTube Shorts", "Сценарий готов", dt_str, "Просмотры: 0 | Лайки: 0", "Вставьте 3 ссылки после публикации (итого 9 публикаций)"),
-            ]
-            for ch, title, url_or_c, st, adt, resp, note in seed_channels:
-                conn.execute(
-                    """
-                    INSERT INTO channel_items (channel, title, contact_or_url, status, action_dt, response_or_metrics, reason_or_note, created_ts)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (ch, title, url_or_c, st, adt, resp, note, now_ts),
-                )
+        # Channel items & interim reports start clean — only real user entries are stored.
 
 
 def _insert_portal_row(conn: sqlite3.Connection, p: dict[str, Any], sort_order: int) -> None:
