@@ -510,3 +510,11 @@ def test_18_upload_xss_security_and_invalid_input_validation(live_server: str):
         timeout=5,
     )
     assert r_bad.status_code == 400
+
+    # Chrome extension zip download endpoint
+    r_ext = httpx.get(f"{live_server}/api/extension/download.zip", timeout=5)
+    assert r_ext.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(r_ext.content)) as zf:
+        names = zf.namelist()
+        assert "verdelist-chrome-extension/manifest.json" in names
+        assert "verdelist-chrome-extension/popup.js" in names

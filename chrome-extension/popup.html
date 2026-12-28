@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <title>VerdeList AI</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="head">
+    <div class="brand">
+      <div class="mark">V</div>
+      <div>
+        <div class="title">VerdeList AI</div>
+        <div class="sub">Помічник у реальному Chrome</div>
+      </div>
+    </div>
+    <span id="connPill" class="pill">Підключення...</span>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <label class="lbl" for="serverUrl">Сервер VerdeList AI</label>
+      <div class="row">
+        <input id="serverUrl" type="url" placeholder="https://listing-agent-oclw.onrender.com" />
+        <button id="saveServerBtn" class="btn ghost sm" title="Підключити">OK</button>
+      </div>
+      <div class="quick-links">
+        <button class="chip" data-url="https://listing-agent-oclw.onrender.com">Render (Хмара)</button>
+        <button class="chip" data-url="http://127.0.0.1:8000">Локальний (8000)</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <label class="lbl" for="listingSelect">Активна картка оголошення</label>
+      <select id="listingSelect"></select>
+
+      <label class="lbl" for="portalSelect" style="margin-top:10px;">Майданчик для поточної вкладки</label>
+      <select id="portalSelect"></select>
+      <div id="tabHostInfo" class="muted" style="margin-top:4px;">Вкладка: —</div>
+    </section>
+
+    <section class="actions">
+      <button id="fillBtn" class="btn primary">Заповнити форму на цій сторінці</button>
+      <button id="cookiesBtn" class="btn ghost">Передати сесію (Cookies) в агент</button>
+      <button id="importBtn" class="btn ghost">Імпортувати це оголошення в VerdeList</button>
+    </section>
+
+    <div id="statusBox" class="status hidden"></div>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -740,6 +740,7 @@
                 </label>
                 <div class="action-bar">
                   <button class="btn" onclick="saveSettings()">Зберегти налаштування</button>
+                  <a class="btn btn-ghost" href="/api/extension/download.zip">Chrome-розширення (.zip)</a>
                   <button class="btn btn-ghost" onclick="downloadBackup()">Бекап бази (JSON)</button>
                   <button class="btn btn-ghost" onclick="document.getElementById('backupFileIn').click()">Відновити бекап</button>
                   <input id="backupFileIn" type="file" accept=".json,application/json" class="hidden" onchange="restoreBackup(event)" />

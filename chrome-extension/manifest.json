@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "VerdeList AI — Помічник розміщення",
+  "version": "1.0.0",
+  "description": "Автозаповнення форм оголошень прямо у Chrome, передача Cookies-сесії та імпорт об'єктів у VerdeList AI.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "cookies",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "VerdeList AI",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  }
+}

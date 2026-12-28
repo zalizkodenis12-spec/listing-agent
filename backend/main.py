@@ -8,10 +8,12 @@ VerdeList AI — Full-Stack FastAPI Server v5.0
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import re
 import time
+import zipfile
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -894,6 +896,24 @@ def api_export_json(listing_id: str = Query(default="")):
         content=json.dumps(report, ensure_ascii=False, indent=2),
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="verdelist_report_{_safe_id(listing["id"])}.json"'},
+    )
+
+
+@app.get("/api/extension/download.zip")
+def api_download_extension_zip():
+    ext_dir = BASE_DIR / "chrome-extension"
+    if not ext_dir.is_dir():
+        raise HTTPException(status_code=404, detail="Папку розширення не знайдено")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for file_path in sorted(ext_dir.rglob("*")):
+            if file_path.is_file():
+                arcname = "verdelist-chrome-extension/" + file_path.relative_to(ext_dir).as_posix()
+                zf.write(file_path, arcname=arcname)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="verdelist-chrome-extension.zip"'},
     )
 
 
