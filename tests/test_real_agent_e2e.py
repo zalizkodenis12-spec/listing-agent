@@ -390,7 +390,10 @@ def test_14_presentation_deck_served(live_server: str):
     r = httpx.get(f"{live_server}/presentation", timeout=5)
     assert r.status_code == 200
     assert "VerdeList AI" in r.text
-    assert r.text.count('<section class="slide') == 8
+    assert r.text.count('<section class="slide') == 9
+    r_pdf = httpx.get(f"{live_server}/presentation.pdf", timeout=5)
+    assert r_pdf.status_code == 200
+    assert r_pdf.content[:4] == b"%PDF"
 
 
 def test_15_universal_url_importer_and_ssrf_protection(live_server: str):

@@ -149,6 +149,18 @@ def serve_presentation():
     return FileResponse(BASE_DIR / "presentation.html", media_type="text/html")
 
 
+@app.get("/presentation.pdf")
+def serve_presentation_pdf():
+    pdf_path = BASE_DIR / "VerdeList_AI_Presentation.pdf"
+    if not pdf_path.is_file():
+        raise HTTPException(status_code=404, detail="PDF-файл презентації ще не згенеровано")
+    return FileResponse(
+        pdf_path,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="VerdeList_AI_Presentation.pdf"'},
+    )
+
+
 @app.get("/styles.css")
 def serve_css():
     return FileResponse(BASE_DIR / "styles.css", media_type="text/css")
