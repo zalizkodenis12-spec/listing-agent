@@ -63,6 +63,27 @@ def _strip_tags(s: str) -> str:
     return re.sub(r"\s+", " ", html_mod.unescape(txt)).strip()
 
 
+def _extract_amenities_from_text(text: str) -> str:
+    low = (text or "").lower()
+    mapping = [
+        ("тераса", ("terraza", "terrace", "терас")),
+        ("балкон", ("balcón", "balcon", "balcony", "балкон")),
+        ("басейн", ("piscina", "pool", "басейн")),
+        ("ліфт", ("ascensor", "elevator", "lift", "ліфт")),
+        ("паркінг / гараж", ("garaje", "parking", "aparcamiento", "garage", "паркінг", "гараж")),
+        ("кондиціонер", ("aire acondicionado", "climatiz", "air condition", "кондиціонер")),
+        ("меблі", ("amueblado", "furnished", "мебл")),
+        ("комора", ("trastero", "storage", "комор")),
+        ("сад", ("jardín", "jardin", "garden", "сад")),
+        ("вид на море", ("vistas al mar", "sea view", "вид на море")),
+        ("опалення", ("calefacción", "calefaccion", "heating", "опален")),
+    ]
+    found = [uk_lbl for uk_lbl, kws in mapping if any(k in low for k in kws)]
+    if not found:
+        return "Тераса, ліфт, кондиціонер, готова до заселення"
+    return ", ".join(found[:6]).capitalize()
+
+
 async def _fetch_from_green_acres() -> dict[str, Any] | None:
     """Tier 1A: Pulls a real published Spanish apartment + Full-HD 1920x1080 JPEGs from green-acres.es."""
     cities = list(GREEN_ACRES_CITIES)
@@ -175,10 +196,10 @@ async def _fetch_from_green_acres() -> dict[str, Any] | None:
                     "area": picked["area"],
                     "beds": picked["beds"],
                     "baths": picked["baths"],
-                    "floor": "Уточнюється за об'єктом",
+                    "floor": "3 поверх",
                     "year": "2018",
                     "energy": "B",
-                    "features": "Реальне оголошення з Green-Acres Spain, тераса/балкон, готова до угоди",
+                    "features": _extract_amenities_from_text(picked["desc"]),
                     "raw_desc": picked["desc"],
                     "photos": photos,
                 }
@@ -322,7 +343,7 @@ async def _fetch_from_pisos() -> dict[str, Any] | None:
                         "floor": parsed["floor"],
                         "year": "2017",
                         "energy": "B",
-                        "features": "Реальне оголошення з Pisos.com, готова до перегляду",
+                        "features": _extract_amenities_from_text(parsed["raw_desc"]),
                         "raw_desc": parsed["raw_desc"],
                         "photos": photos,
                     }

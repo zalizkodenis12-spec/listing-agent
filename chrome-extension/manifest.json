@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VerdeList AI — Chrome Live Agent",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Підключає ваш Google Chrome до VerdeList AI: наживо відкриває майданчики, заповнює форми, прикріплює реальні фото і робить справжні скріншоти. Спить на 0% у простої.",
   "permissions": [
     "tabs",

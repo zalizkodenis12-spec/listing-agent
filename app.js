@@ -1096,10 +1096,19 @@ async function aiTranslateListing() {
   } catch (e) { showToast(e.message); }
 }
 
-async function loadMarketingKit() {
+async function loadMarketingKit(fromButton = false) {
   if (!activeListingId) return;
+  const btn = document.getElementById("refreshKitBtn");
+  if (fromButton && btn) {
+    btn.disabled = true;
+    btn.textContent = "Оновлюємо...";
+  }
   try {
-    const res = await api(`/api/listings/${encodeURIComponent(activeListingId)}/marketing-kit`);
+    if (fromButton && cardDirty) {
+      const ok = await saveListingForm(true);
+      if (!ok) return;
+    }
+    const res = await api(`/api/listings/${encodeURIComponent(activeListingId)}/marketing-kit?t=${Date.now()}`);
     const kit = res.kit;
     window.__lastKit = kit;
     const box = document.getElementById("marketingKitBox");
@@ -1131,7 +1140,15 @@ async function loadMarketingKit() {
         </ul>
       </div>
     `;
-  } catch {}
+    if (fromButton) showToast("Маркетингові тексти оновлено під поточну картку");
+  } catch (e) {
+    if (fromButton) showToast("Помилка оновлення текстів: " + e.message);
+  } finally {
+    if (fromButton && btn) {
+      btn.disabled = false;
+      btn.textContent = "Оновити під картку";
+    }
+  }
 }
 
 function copyText(t) {

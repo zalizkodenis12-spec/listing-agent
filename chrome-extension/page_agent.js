@@ -206,18 +206,184 @@
     ["description", ["description", "descripcion", "descripción", "опис", "описание", "beschreibung", "details", "body"]],
     ["price", ["price", "precio", "prezzo", "kaufpreis", "ціна", "цена", "amount", "valor"]],
     ["currency", ["currency", "moneda", "валюта"]],
-    ["category", ["category", "categoria", "categoría", "категорія", "категория", "property_type"]],
-    ["condition", ["condition", "estado", "стан", "состояние", "zustand"]],
+    ["category", ["category", "categoria", "categoría", "категорія", "категория", "property_type", "tipo de inmueble", "тип недвижимости"]],
+    ["condition", ["condition", "conservacion", "conservación", "estado", "сохранение", "стан", "состояние", "zustand"]],
+    ["age", ["antiguedad", "antigüedad", "antiquity", "античный", "возраст", "вік", "age", "year", "baujahr", "рік", "год"]],
     ["postal_code", ["postal_code", "codigo_postal", "postal", "zip", "plz", "індекс", "индекс"]],
     ["country", ["country", "pais", "país", "країна", "страна"]],
     ["province", ["province", "provincia", "region", "регіон", "область"]],
     ["city", ["city", "town", "ciudad", "poblacion", "localidad", "місто", "город", "ort"]],
-    ["district", ["district", "address", "direccion", "dirección", "street", "calle", "район", "адреса", "zona"]],
-    ["area", ["area", "surface", "superficie", "metros", "m2", "sqm", "wohnflaeche", "площа", "площадь"]],
-    ["floor", ["floor", "planta", "поверх", "этаж", "etage"]],
-    ["year", ["year", "baujahr", "рік", "год"]],
+    ["district", ["district", "address", "direccion", "dirección", "ubicacion", "ubicación", "street", "calle", "район", "адреса", "адрес", "расположение", "zona"]],
+    ["area", ["area", "surface", "superficie", "metros", "m2", "sqm", "wohnflaeche", "площа", "площадь", "территория", "поверхность"]],
+    ["floor", ["floor", "planta", "растение", "поверх", "этаж", "etage"]],
     ["energy", ["energy", "cee", "epc", "dpe", "енерго", "энерго"]],
   ];
+
+  function pickSmartSelectOption(el, canonKey, rawVal, listing) {
+    const opts = Array.from(el.options || []).filter((o) => o.value && !o.disabled && !/^(select|выбирать|seleccionar|обрати|—|-)$/i.test(o.textContent.trim()));
+    if (!opts.length) return null;
+    const target = String(rawVal || "").trim().toLowerCase();
+
+    // 1. Property Age / Antigüedad (convert build year -> Spanish/RU/EN age range!)
+    if (canonKey === "age") {
+      const yr = parseInt(String(rawVal || "").replace(/[^\d]/g, ""), 10);
+      const ageYrs = yr > 1900 && yr <= 2030 ? Math.max(0, new Date().getFullYear() - yr) : 8;
+      const findByRe = (re) => opts.find((o) => re.test(o.textContent.trim().toLowerCase()));
+      if (ageYrs < 5) {
+        return findByRe(/menos de 5|less than 5|меньше 5|0\s*-\s*5|5/) || opts[0];
+      }
+      if (ageYrs <= 10) {
+        return findByRe(/5\s*(y|a|-|и|to)\s*10|entre 5|от 5/) || findByRe(/10\s*(y|a|-|и|to)\s*20/) || opts[Math.min(1, opts.length - 1)];
+      }
+      if (ageYrs <= 20) {
+        return findByRe(/10\s*(y|a|-|и|to)\s*20|entre 10|от 10/) || opts[Math.min(2, opts.length - 1)];
+      }
+      return findByRe(/20\s*(y|a|-|и|to)\s*30|30\s*(y|a|-|и|to)\s*50|más de 20/) || opts[Math.min(2, opts.length - 1)];
+    }
+
+    // 2. Floor / Planta (NEVER default to Sótano / Подвал / Basement!)
+    if (canonKey === "floor") {
+      const mNum = target.match(/\d+/);
+      if (mNum) {
+        const d = mNum[0];
+        const exactFloor = opts.find((o) => {
+          const t = o.textContent.trim().toLowerCase();
+          return new RegExp(`(^|\\D)${d}(ª|º|a|st|nd|rd|th|\\s|$)`).test(t) && !/sótano|sotano|подвал|basement|підвал/.test(t);
+        });
+        if (exactFloor) return exactFloor;
+      }
+      const safeFloor = opts.find((o) => !/sótano|sotano|подвал|basement|підвал|semisótano/.test(o.textContent.trim().toLowerCase()));
+      return safeFloor || opts[0];
+    }
+
+    // 3. Condition / Conservación (map "Готова до заселення" -> "En buen estado" / "Хорошее", not "A estrenar")
+    if (canonKey === "condition") {
+      const isBrandNew = /нов|new|estrenar|obra nueva/.test(target);
+      if (isBrandNew) {
+        return opts.find((o) => /estrenar|нов|new/.test(o.textContent.trim().toLowerCase())) || opts[0];
+      }
+      return (
+        opts.find((o) => /buen estado|good|хорош|отличн|добр|reformado/.test(o.textContent.trim().toLowerCase())) ||
+        opts.find((o) => !/reformar|ремонт|ruina/.test(o.textContent.trim().toLowerCase())) ||
+        opts[0]
+      );
+    }
+
+    // 4. Generic exact / substring match
+    return (
+      opts.find((o) => o.value.toLowerCase() === target || o.textContent.trim().toLowerCase() === target) ||
+      opts.find((o) => target.length >= 2 && (o.textContent.trim().toLowerCase().includes(target) || (o.textContent.trim().length >= 2 && target.includes(o.textContent.trim().toLowerCase())))) ||
+      opts[0]
+    );
+  }
+
+  async function trySelectAutocompleteSuggestion(el) {
+    await sleep(650);
+    const sugSelectors = [
+      '[role="option"]',
+      '[role="listbox"] li',
+      '.pac-item',
+      '[class*="suggest" i] li',
+      '[class*="autocomplete" i] li',
+      '[class*="autocomplete" i] button',
+      '[class*="dropdown" i] li',
+    ];
+    for (const sel of sugSelectors) {
+      const items = Array.from(document.querySelectorAll(sel)).filter((it) => {
+        if (it.closest("#vl-agent-hud")) return false;
+        const r = it.getBoundingClientRect();
+        return r.width > 40 && r.height > 15 && it.offsetParent !== null;
+      });
+      if (items.length > 0) {
+        try {
+          items[0].click();
+          await sleep(250);
+          return true;
+        } catch {}
+      }
+    }
+    return false;
+  }
+
+  function fillRadioGroups(vals) {
+    const filled = [];
+    const radios = Array.from(document.querySelectorAll('input[type="radio"]')).filter((r) => !r.disabled && !r.closest("#vl-agent-hud"));
+    const byName = new Map();
+    for (const r of radios) {
+      const nm = r.name || r.id || "radio_grp";
+      if (!byName.has(nm)) byName.set(nm, []);
+      byName.get(nm).push(r);
+    }
+    for (const [grpName, group] of byName.entries()) {
+      if (group.some((r) => r.checked)) continue;
+      // Inspect surrounding section text to understand what this radio group asks
+      const container = group[0].closest("section, fieldset, .form-group, .field, div")?.parentElement || group[0].parentElement;
+      const ctxText = ((container?.textContent || "") + " " + grpName).toLowerCase();
+
+      // Energy Certificate status (Disponible / En trámite / Exento)
+      if (/energ|certificad|сертификат|енерго/.test(ctxText)) {
+        const wantAvailable = Boolean(vals.energy && /^[a-g]/i.test(vals.energy));
+        const pick =
+          group.find((r) => {
+            const lbl = (r.closest("label")?.textContent || document.querySelector(`label[for="${CSS.escape(r.id || "")}"]`)?.textContent || r.value || "").toLowerCase();
+            return wantAvailable ? /disponible|доступн|available|да|yes/.test(lbl) : /trámite|tramite|процесс|progress|pending/.test(lbl);
+          }) || group[0];
+        if (pick) {
+          pick.click();
+          filled.push(`radio:energy`);
+        }
+      }
+    }
+    return filled;
+  }
+
+  function clickAmenityChips(listing) {
+    const specs = listing.specs || {};
+    const haySource = (
+      Object.values(specs).join(" ") +
+      " " +
+      (listing.texts?.es?.description || "") +
+      " " +
+      (listing.texts?.uk?.description || "")
+    ).toLowerCase();
+
+    const amenityMap = [
+      { test: /ліфт|лифт|ascensor|elevator|lift/, chip: /^(ліфт|лифт|ascensor|elevator)$/i },
+      { test: /терас|terraz|terrace/, chip: /^(тераса|терраса|terraza|terrace)$/i },
+      { test: /балкон|balc[oó]n|balcony/, chip: /^(балкон|balc[oó]n|balcony)$/i },
+      { test: /басейн|бассейн|piscin|pool/, chip: /^(басейн|бассейн|piscina|pool)$/i },
+      { test: /гараж|паркінг|паркинг|garaje|parking/, chip: /^(гараж|паркінг|garaje|parking)$/i },
+      { test: /комор|кладов|trastero|storage/, chip: /^(комора|кладовая|trastero|storage)$/i },
+      { test: /мебл|меблир|amuebl|furnish/, chip: /^(мебльована|меблированная|amueblado|furnished)$/i },
+      { test: /кондиц|aire acond|air cond/, chip: /^(кондиціонер|кондиционер|aire acondicionado|air conditioning)$/i },
+      { test: /опален|обогрев|отоплен|calefacc|heating/, chip: /^(опалення|обогрев|отопление|calefacci[oó]n|heating)$/i },
+      { test: /сад|jard[ií]n|garden/, chip: /^(сад|jard[ií]n|garden)$/i },
+      { test: /соняч|солнеч|soleado|sunny/, chip: /^(сонячна|солнечно|soleado|sunny)$/i },
+    ];
+
+    const clicked = [];
+    const btns = Array.from(document.querySelectorAll('button, [role="button"], label')).filter((b) => {
+      if (b.disabled || b.closest("#vl-agent-hud")) return false;
+      const r = b.getBoundingClientRect();
+      return r.width > 20 && r.height > 20 && r.width < 260 && r.height < 64;
+    });
+
+    for (const rule of amenityMap) {
+      if (!rule.test.test(haySource)) continue;
+      const btn = btns.find((b) => {
+        const t = (b.textContent || "").replace(/\s+/g, " ").trim();
+        return rule.chip.test(t);
+      });
+      if (btn && btn.getAttribute("aria-pressed") !== "true" && !btn.classList.contains("active") && !btn.classList.contains("selected")) {
+        try {
+          btn.click();
+          btn.style.outline = "2px solid #32C973";
+          clicked.push(`chip:${(btn.textContent || "").trim().slice(0, 18)}`);
+        } catch {}
+      }
+    }
+    return clicked;
+  }
 
   function setFrameworkValue(el, val) {
     const prev = el.value;
@@ -286,7 +452,10 @@
     document.querySelectorAll('.error, .invalid-feedback, [role="alert"], [data-vl-error], .field-error').forEach((el) => {
       if (el.closest("#vl-agent-hud")) return;
       const t = (el.textContent || "").trim();
-      if (t && el.offsetParent !== null) errors.push(t);
+      if (!t || el.offsetParent === null) return;
+      // Skip non-error helpful AI photo-tagging tips (e.g. Pisos.com info banner)
+      if (/inteligencia artificial ha etiquetado|пометил ваши фотографии|перетащите фотографии/i.test(t)) return;
+      errors.push(t);
     });
     const successEl =
       Array.from(document.querySelectorAll("[data-vl-success], .success-banner, .confirmation-box")).find(
@@ -378,6 +547,7 @@
     // Fill fields
     const lang = String(portal.lang || "es");
     const vals = buildCanonicalValues(listing, lang);
+    vals.age = vals.year || "2018";
     const controls = Array.from(document.querySelectorAll('input, textarea, select, [contenteditable="true"]')).filter(
       (el) => !el.disabled && !el.closest("#vl-agent-hud")
     );
@@ -387,7 +557,7 @@
       if (window.__vlCancelled) break;
       const tag = el.tagName.toLowerCase();
       const type = (el.getAttribute("type") || "").toLowerCase();
-      if (type === "file" || type === "hidden" || type === "password" || type === "submit" || type === "button") continue;
+      if (type === "file" || type === "hidden" || type === "password" || type === "submit" || type === "button" || type === "radio") continue;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) continue;
 
@@ -397,10 +567,10 @@
         if (l) labelTxt = l.textContent || "";
       }
       if (!labelTxt) {
-        const wrap = el.closest("label, .field, .form-group, .form-row, tr");
+        const wrap = el.closest("label, .field, .form-group, .form-row, tr, div");
         if (wrap && wrap.querySelectorAll("input, textarea, select").length <= 1) {
-          const l = wrap.tagName.toLowerCase() === "label" ? wrap : wrap.querySelector("label, th");
-          if (l) labelTxt = l.textContent || "";
+          const l = wrap.tagName.toLowerCase() === "label" ? wrap : wrap.querySelector("label, th, span");
+          if (l) labelTxt = (l.textContent || "").slice(0, 80);
         }
       }
 
@@ -428,22 +598,20 @@
       if (!matchedVal) continue;
 
       if (tag === "select") {
-        const target = matchedVal.toLowerCase();
-        const opts = Array.from(el.options || []).filter((o) => o.value && !o.disabled);
-        const hit =
-          opts.find((o) => o.value.toLowerCase() === target || o.textContent.trim().toLowerCase() === target) ||
-          opts.find((o) => o.textContent.trim().toLowerCase().includes(target) || (o.textContent.trim().length >= 2 && target.includes(o.textContent.trim().toLowerCase()))) ||
-          opts[0];
+        const hit = pickSmartSelectOption(el, matchedKey, matchedVal, listing);
         if (hit) {
           setFrameworkValue(el, hit.value);
           el.style.outline = "2px solid #32C973";
-          filledFields.push(`${matchedKey}=${hit.value}`);
+          filledFields.push(`${matchedKey}=${hit.textContent.trim().slice(0, 20)}`);
         }
       } else {
         if (type === "number") matchedVal = matchedVal.replace(/[^\d.]/g, "");
         if (matchedVal) {
           await typeValue(el, matchedVal, typingSpeed || "normal");
           filledFields.push(`${matchedKey}=${matchedVal.slice(0, 22)}`);
+          if (matchedKey === "city" || matchedKey === "district") {
+            await trySelectAutocompleteSuggestion(el);
+          }
         }
       }
 
@@ -456,6 +624,14 @@
         showStop: true,
       });
     }
+
+    // Smart Radio Groups (e.g. Energy Certificate status: Disponible / En trámite)
+    const radioFilled = fillRadioGroups(vals);
+    radioFilled.forEach((f) => filledFields.push(f));
+
+    // Smart Additional Amenities Chips (Ascensor, Terraza, Balcón, Piscina, Garaje, Aire acondicionado...)
+    const chipsFilled = clickAmenityChips(listing);
+    chipsFilled.forEach((f) => filledFields.push(f));
 
     // Attach real photos in MAIN world (zero CORS issues)
     let filesAttached = 0;

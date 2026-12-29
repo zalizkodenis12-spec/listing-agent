@@ -640,13 +640,13 @@ def test_21_real_chromium_unpacked_extension_v2_end_to_end(live_server: str, tmp
                 await page.goto(live_server, wait_until="domcontentloaded", timeout=20000)
                 # Wait for bridge.js to inject and complete VL_PING -> VL_EXT_READY
                 await page.wait_for_function(
-                    "() => document.documentElement.dataset.verdelistExtVersion === '2.0.0' && typeof extConnected !== 'undefined' && extConnected === true",
+                    "() => (document.documentElement.dataset.verdelistExtVersion || '').startsWith('2.') && typeof extConnected !== 'undefined' && extConnected === true",
                     timeout=12000,
                 )
 
-                # Verify sidebar badge immediately reflects v2.0.0 connected
+                # Verify sidebar badge immediately reflects v2.x connected
                 badge_txt = (await page.locator("#cdpBadge").inner_text()).strip()
-                assert "2.0" in badge_txt, f"Expected v2.0 badge, got {badge_txt!r}"
+                assert "2." in badge_txt, f"Expected v2.x badge, got {badge_txt!r}"
 
                 # Trigger REAL VL_RUN_BATCH through the website -> bridge.js -> background.js -> real Chrome tab (/sandbox/pisos) -> page_agent.js -> captureVisibleTab -> /api/publications/report!
                 state = httpx.get(f"{live_server}/api/state?listing_id=item-alicante-01", timeout=5).json()

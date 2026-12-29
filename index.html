@@ -395,7 +395,7 @@
                 <h3>Маркетингові тексти під картку (WhatsApp + Facebook + 3 ролики)</h3>
                 <p class="card-sub">Живі людські тексти без смайликів, готові до копіювання в 1 клік</p>
               </div>
-              <button class="btn btn-ghost btn-sm" onclick="loadMarketingKit()">Оновити під картку</button>
+              <button id="refreshKitBtn" class="btn btn-ghost btn-sm" onclick="loadMarketingKit(true)">Оновити під картку</button>
             </div>
             <div id="marketingKitBox" class="grid-2"></div>
           </div>
@@ -575,9 +575,6 @@
                 </div>
                 <span id="reportsCountBadge" class="tag">0 звітів</span>
               </div>
-              <div class="info-banner">
-                <strong>Куди зберігаються звіти:</strong> кожен доданий звіт одразу з'являється у таблиці нижче, автоматично потрапляє на окремий аркуш <strong>«Проміжні звіти» в Excel (.xlsx)</strong> і копіюється в 1 клік для відправки в чат.
-              </div>
               <div class="field"><label class="field-label">Етап звіту</label><input id="repLabel" placeholder="Наприклад: Звіт +2 години (14:00)" /></div>
               <div class="field"><label class="field-label">Що зроблено за період</label><textarea id="repDone" rows="2" placeholder="Опубліковано квартиру на 8 майданчиках, підготовлено тексти..."></textarea></div>
               <div class="grid-2" style="gap:8px;">
@@ -604,9 +601,6 @@
                   <h3>Додаткові канали просування (в Excel)</h3>
                   <p class="card-sub">Облік розсилки у WhatsApp, постів у Facebook та роликів</p>
                 </div>
-              </div>
-              <div class="info-banner">
-                <strong>Навіщо цей блок:</strong> якщо крім сайтів нерухомості ви пишете агентствам у WhatsApp, постите в групи Facebook або викладаєте ролики — фіксуйте записи тут. При натисканні <strong>«Excel (.xlsx)»</strong> вони автоматично розкладаються по 3 окремих аркушах звіту.
               </div>
               <input type="hidden" id="chSelect" value="whatsapp" />
               <div id="channelSegBar" class="seg-bar" style="margin-bottom:12px;">
