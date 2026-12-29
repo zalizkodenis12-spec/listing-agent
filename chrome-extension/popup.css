@@ -50,6 +50,15 @@ body {
   justify-content: center;
 }
 
+.mark-img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid var(--green-border);
+  display: block;
+}
+
 .title {
   font-size: 15px;
   font-weight: 800;

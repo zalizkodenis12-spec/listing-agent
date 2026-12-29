@@ -159,6 +159,16 @@ def serve_js():
     return FileResponse(BASE_DIR / "app.js", media_type="application/javascript")
 
 
+@app.get("/avatar.jpg")
+def serve_avatar():
+    return FileResponse(BASE_DIR / "avatar.jpg", media_type="image/jpeg")
+
+
+@app.get("/favicon.ico")
+def serve_favicon():
+    return FileResponse(BASE_DIR / "chrome-extension" / "icons" / "icon48.png", media_type="image/png")
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "service": "verdelist-ai", "version": "6.0.0"}

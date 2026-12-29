@@ -92,6 +92,17 @@ a:hover { text-decoration: underline; }
   flex-shrink: 0;
 }
 
+.brand-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  object-fit: cover;
+  border: 1px solid var(--green-border);
+  box-shadow: var(--shadow-btn);
+  flex-shrink: 0;
+  display: block;
+}
+
 .brand-title {
   font-size: 18px;
   font-weight: 800;
