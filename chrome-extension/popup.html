@@ -11,13 +11,22 @@
       <div class="mark">V</div>
       <div>
         <div class="title">VerdeList AI</div>
-        <div class="sub">Помічник у реальному Chrome</div>
+        <div class="sub">Chrome Live Agent v2.0</div>
       </div>
     </div>
     <span id="connPill" class="pill">Підключення...</span>
   </header>
 
   <main class="wrap">
+    <section id="activeBatchCard" class="card hidden" style="background:var(--green-soft);border-color:var(--green);">
+      <div style="font-weight:800;color:var(--green-dark);margin-bottom:4px;">Активний запуск у Chrome</div>
+      <div id="activeBatchText" class="muted" style="color:var(--text);margin-bottom:8px;">—</div>
+      <div class="row">
+        <button id="popupResumeBtn" class="btn primary sm" style="flex:1;">Продовжити</button>
+        <button id="popupStopBtn" class="btn ghost sm">Стоп</button>
+      </div>
+    </section>
+
     <section class="card">
       <label class="lbl" for="serverUrl">Сервер VerdeList AI</label>
       <div class="row">
@@ -41,6 +50,7 @@
 
     <section class="actions">
       <button id="fillBtn" class="btn primary">Заповнити форму на цій сторінці</button>
+      <button id="openAppBtn" class="btn ghost">Відкрити панель VerdeList AI</button>
       <button id="cookiesBtn" class="btn ghost">Передати сесію (Cookies) в агент</button>
       <button id="importBtn" class="btn ghost">Імпортувати це оголошення в VerdeList</button>
     </section>

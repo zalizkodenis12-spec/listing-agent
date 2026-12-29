@@ -71,14 +71,14 @@
         </button>
       </nav>
 
-      <!-- Live Browser Status Control -->
+      <!-- Live Chrome Agent Status Control -->
       <div class="sidebar-cdp-card">
         <div class="cdp-title">
-          <span id="cdpCardTitle">Браузер Playwright</span>
+          <span id="cdpCardTitle">Chrome Live Agent</span>
           <span id="cdpBadge" class="tag dashed">Перевірка...</span>
         </div>
-        <div id="cdpHint" class="muted">Єдине вікно браузера для роботи агента.</div>
-        <button id="cdpLaunchBtn" class="btn btn-sm btn-block" onclick="launchChromeCDP()">Відкрити вікно Chrome</button>
+        <div id="cdpHint" class="muted">Підключіть розширення для живої роботи у вашому Chrome.</div>
+        <button id="cdpLaunchBtn" class="btn btn-sm btn-block" onclick="handleSidebarBrowserAction()">Перевірити зв'язок</button>
       </div>
       </div>
     </aside>
@@ -116,7 +116,7 @@
             <div class="stat-card">
               <div class="stat-label">Опубліковано</div>
               <div id="stPublished" class="stat-val">0</div>
-              <div class="stat-sub">Playwright / XML / API</div>
+              <div class="stat-sub">Chrome / XML / Playwright</div>
             </div>
             <div class="stat-card">
               <div class="stat-label">На модерації</div>
@@ -133,15 +133,15 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Живий цикл Playwright + AI-аналіз</h2>
-                <p id="liveStepText" class="card-sub">Стан, прогрес та останній скріншот зберігаються в базі навіть після перезавантаження сторінки.</p>
+                <h2>Живий цикл агента у вашому Chrome</h2>
+                <p id="liveStepText" class="card-sub">Оберіть 1, кілька або всі майданчики галочками нижче і натисніть запуск — розширення відкриє сайти на ваших очах.</p>
               </div>
               <div class="action-bar">
-                <select id="runTargetMode" style="width: min(100%, 275px);" onchange="saveUiPref('vl_run_mode', this.value)">
-                  <option value="sandbox">Режим: Живий Playwright (30 тестових форм)</option>
-                  <option value="live">Режим: Реальні URL (Chrome CDP / XML)</option>
+                <select id="runTargetMode" style="width: min(100%, 310px);" onchange="saveUiPref('vl_run_mode', this.value)">
+                  <option value="extension" selected>Реальний Chrome (Розширення — наживо у вкладці)</option>
+                  <option value="local_playwright">Локальний Playwright (ПК / XML-фіди)</option>
                 </select>
-                <button class="btn btn-ghost btn-sm" onclick="runDeduplication()">Дедуплікація</button>
+                <button class="btn btn-ghost btn-sm" onclick="runDeduplication()">Пропустити подані</button>
                 <button class="btn btn-ghost btn-sm" onclick="resolveOwnerActions()">Підтвердити дії</button>
                 <button class="btn btn-ghost btn-sm" onclick="replaceAllRestricted()">Замінити проблемні</button>
                 <button class="btn btn-ghost btn-sm" onclick="resetStatuses()">Скинути</button>
@@ -157,12 +157,25 @@
             </div>
 
             <div class="steps-grid" id="pipelineSteps">
-              <div class="step-card" data-step="0"><div class="s-num">КРОК 1</div><div class="s-name">Дедуплікація</div></div>
-              <div class="step-card" data-step="1"><div class="s-num">КРОК 2</div><div class="s-name">Бюджет і акаунт</div></div>
-              <div class="step-card" data-step="2"><div class="s-num">КРОК 3</div><div class="s-name">DOM / AI-аналіз</div></div>
+              <div class="step-card" data-step="0"><div class="s-num">КРОК 1</div><div class="s-name">Перевірка</div></div>
+              <div class="step-card" data-step="1"><div class="s-num">КРОК 2</div><div class="s-name">Вкладка Chrome</div></div>
+              <div class="step-card" data-step="2"><div class="s-num">КРОК 3</div><div class="s-name">Аналіз форми</div></div>
               <div class="step-card" data-step="3"><div class="s-num">КРОК 4</div><div class="s-name">Поля та фото</div></div>
               <div class="step-card" data-step="4"><div class="s-num">КРОК 5</div><div class="s-name">Відправка / XML</div></div>
-              <div class="step-card" data-step="5"><div class="s-num">КРОК 6</div><div class="s-name">Скріншот і лог</div></div>
+              <div class="step-card" data-step="5"><div class="s-num">КРОК 6</div><div class="s-name">Скріншот і звіт</div></div>
+            </div>
+
+            <div id="extPauseBanner" class="pause-banner hidden">
+              <div>
+                <strong style="color:var(--green-dark);" id="extPauseTitle">Потрібна ваша дія у вкладці Chrome</strong>
+                <div id="extPauseText" class="muted" style="color:var(--text);margin-top:2px;">Увійдіть в акаунт або пройдіть CAPTCHA у відкритій вкладці, потім натисніть «Продовжити».</div>
+              </div>
+              <div class="action-bar">
+                <button class="btn btn-sm" onclick="resumeExtensionPortal('continue')">Продовжити</button>
+                <button class="btn btn-ghost btn-sm" onclick="resumeExtensionPortal('submitted')">Опубліковано · Далі</button>
+                <button class="btn btn-ghost btn-sm" onclick="skipExtensionPortal()">Пропустити</button>
+                <button class="btn btn-ghost btn-sm" onclick="startOrStopAgent()">Зупинити</button>
+              </div>
             </div>
           </div>
 
@@ -170,13 +183,13 @@
             <div class="card">
               <div class="card-head">
                 <div>
-                  <h3>Останній живий скріншот Playwright</h3>
-                  <p class="card-sub">Зберігається в базі даних і не зникає після оновлення сторінки</p>
+                  <h3>Останній справжній скріншот вкладки</h3>
+                  <p class="card-sub">Знімається прямо з вашої реальної вкладки Chrome (жодних намальованих заглушок)</p>
                 </div>
                 <span id="filledCountTag" class="tag">0 полів</span>
               </div>
               <div id="liveScreenshotBox" class="screenshot-box">
-                <div class="muted">Після запуску агента тут з'явиться реальний скріншот із Playwright.</div>
+                <div class="muted">Тут з'явиться справжній скріншот реальної сторінки з вашого Chrome після запуску агента.</div>
               </div>
               <div id="aiThoughtBox" class="ai-thought-box hidden"></div>
             </div>
@@ -201,8 +214,8 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h3>Підсумки по реєстру майданчиків</h3>
-                <p class="card-sub">Фактичний статус, ID підтвердження, заповнені поля, скріншот і запуск по одному сайту</p>
+                <h3>Реєстр майданчиків — оберіть 1, кілька або всі для запуску</h3>
+                <p class="card-sub">Поставте галочки навпроти потрібних сайтів або натисніть «Запуск» на одному конкретному майданчику</p>
               </div>
               <div class="action-bar">
                 <button class="btn btn-ghost btn-sm" onclick="retryErrorsOnly()">Повторити помилки</button>
@@ -211,11 +224,22 @@
                 <button class="btn btn-sm" onclick="exportMasterXlsx()">Excel (.xlsx)</button>
               </div>
             </div>
+            <div class="selection-bar">
+              <div class="action-bar">
+                <span id="dashSelectedBadge" class="tag solid">Обрано: 0</span>
+                <button class="btn btn-ghost btn-sm" onclick="selectPortalsPreset('all')">Обрати всі</button>
+                <button class="btn btn-ghost btn-sm" onclick="selectPortalsPreset('none')">Зняти вибір</button>
+                <button class="btn btn-ghost btn-sm" onclick="selectPortalsPreset('free')">Тільки безкоштовні</button>
+                <button class="btn btn-ghost btn-sm" onclick="selectPortalsPreset('spain')">Тільки Іспанія</button>
+              </div>
+              <button id="dashRunSelectedBtn" class="btn btn-sm" onclick="startOrStopAgent()">Запустити обрані</button>
+            </div>
             <div class="table-wrap scroll-box">
               <table>
                 <thead>
                   <tr>
-                    <th>#</th>
+                    <th style="width:34px;text-align:center;"><input type="checkbox" id="dashSelectAllChk" class="portal-select-chk" title="Обрати/зняти всі" onchange="toggleSelectAllVisible('dashboard', this.checked)" /></th>
+                    <th style="width:32px;">#</th>
                     <th>Майданчик</th>
                     <th>Країна</th>
                     <th>Спосіб</th>
@@ -425,10 +449,22 @@
                 </select>
               </div>
 
+              <div class="selection-bar">
+                <div class="action-bar">
+                  <span id="regSelectedBadge" class="tag solid">Обрано: 0</span>
+                  <button class="btn btn-ghost btn-sm" onclick="selectPortalsPreset('all')">Обрати всі</button>
+                  <button class="btn btn-ghost btn-sm" onclick="selectPortalsPreset('none')">Зняти вибір</button>
+                  <button class="btn btn-ghost btn-sm" onclick="selectPortalsPreset('free')">Тільки безкоштовні</button>
+                  <button class="btn btn-ghost btn-sm" onclick="selectPortalsPreset('spain')">Тільки Іспанія</button>
+                </div>
+                <button id="regRunSelectedBtn" class="btn btn-sm" onclick="launchSelectedFromPortals()">Запустити обрані</button>
+              </div>
+
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
+                      <th style="width:34px;text-align:center;"><input type="checkbox" id="regSelectAllChk" class="portal-select-chk" title="Обрати/зняти всі" onchange="toggleSelectAllVisible('registry', this.checked)" /></th>
                       <th style="width:32px;">#</th>
                       <th>Майданчик і URL</th>
                       <th>Країна та умови</th>
@@ -478,46 +514,52 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Менеджер підключених акаунтів і моніторинг стану</h2>
-                <p class="card-sub">Підключайте будь-який реальний акаунт через Chrome CDP, Cookies JSON або API-токен. При попередженні чи бані агент автоматично ставить паузу.</p>
+                <h2>Контроль акаунтів на майданчиках</h2>
+                <p class="card-sub">Збереження стану ваших акаунтів та захист від блокувань</p>
               </div>
-              <button class="btn btn-sm" onclick="exportMasterXlsx()">Завантажити Excel (.xlsx — 6 вкладок)</button>
+              <button class="btn btn-sm" onclick="exportMasterXlsx()">Завантажити єдиний Excel (.xlsx — 6 вкладок)</button>
+            </div>
+
+            <div class="info-banner">
+              <strong>Навіщо цей розділ:</strong> коли ви залогінені на сайті (наприклад, Pisos.com чи OLX) у своєму Chrome, розширення автоматично працює з вашою живою сесією. Тут ви можете зафіксувати статус кожного акаунта (активний / попередження / бан) — якщо позначити «Попередження» або «Бан», агент <strong>автоматично поставить цей майданчик на паузу</strong> і потрапить у вкладку «Стан акаунтів» в Excel.
             </div>
 
             <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:4px;">
               <div class="card" style="padding:14px;background:var(--bg);">
-                <h3 style="margin-bottom:10px;">+ Підключити акаунт / сесію</h3>
+                <h3 style="margin-bottom:10px;">+ Додати акаунт для контролю</h3>
                 <div class="grid-2" style="gap:8px;">
-                  <div class="field"><label class="field-label">Назва майданчика / соцмережі</label><input id="accName" placeholder="Pisos.com / OLX / Instagram..." /></div>
-                  <div class="field"><label class="field-label">Прив'язка до порталу (для Playwright)</label><select id="accPortalSelect"></select></div>
-                  <div class="field"><label class="field-label">Спосіб підключення</label>
+                  <div class="field"><label class="field-label">Назва майданчика / соцмережі</label><input id="accName" placeholder="Наприклад: Pisos.com, OLX, Instagram" /></div>
+                  <div class="field"><label class="field-label">Прив'язка до сайту з реєстру</label><select id="accPortalSelect"></select></div>
+                  <div class="field"><label class="field-label">Спосіб авторизації</label>
                     <select id="accAuthType">
-                      <option value="cookies_json">Імпорт Cookies JSON (з будь-якого браузера)</option>
-                      <option value="cdp_session">Сесія у відкритому вікні Chrome (CDP)</option>
+                      <option value="cdp_session">Жива сесія у вашому Chrome (Рекомендовано)</option>
+                      <option value="cookies_json">Імпорт Cookies JSON (з розширення)</option>
                       <option value="api_token">API-ключ / XML-токен</option>
-                      <option value="playwright_session">Playwright storage_state</option>
                     </select>
                   </div>
-                  <div class="field"><label class="field-label">Логін / @нік / телефон</label><input id="accIdent" placeholder="email@site.com або @handle" /></div>
-                  <div class="field"><label class="field-label">Статус акаунта</label>
+                  <div class="field"><label class="field-label">Логін / Email / @нік</label><input id="accIdent" placeholder="email@site.com або @handle" /></div>
+                  <div class="field"><label class="field-label">Стан акаунта</label>
                     <select id="accHealth">
-                      <option value="active">Активний (без обмежень)</option>
-                      <option value="limited">Обмеження показів / рекомендацій</option>
+                      <option value="active">Активний (дозволено публікацію)</option>
+                      <option value="limited">Обмеження показів</option>
                       <option value="warning">Попередження (автопауза)</option>
                       <option value="needs_login">Потрібен вхід</option>
                       <option value="banned">Заблокований (автопауза)</option>
                     </select>
                   </div>
-                  <div class="field"><label class="field-label">API-токен (якщо API)</label><input id="accToken" type="password" placeholder="Опціонально" /></div>
+                  <div class="field"><label class="field-label">Примітка перевірки</label><input id="accNote" value="Перевірено, обмежень та блокувань немає" /></div>
                 </div>
-                <div class="field"><label class="field-label">Cookies JSON (масив із розширення Cookie-Editor, опціонально)</label><textarea id="accCookies" rows="2" placeholder='[{"name":"session_id","value":"...","domain":".pisos.com","path":"/"}]'></textarea></div>
-                <div class="field"><label class="field-label">Примітка перевірки / обмежень</label><input id="accNote" value="Перевірено, обмежень показів та блокувань немає" /></div>
-                <button class="btn btn-sm" onclick="saveAccount()">Зберегти підключення</button>
+                <details class="adv-details" style="margin-bottom:10px;">
+                  <summary>Додатково: Cookies JSON або API-токен (необов'язково)</summary>
+                  <div class="field"><label class="field-label">API-токен</label><input id="accToken" type="password" placeholder="Тільки для REST API порталів" /></div>
+                  <div class="field" style="margin-bottom:0;"><label class="field-label">Cookies JSON</label><textarea id="accCookies" rows="2" placeholder='[{"name":"session_id","value":"...","domain":".pisos.com","path":"/"}]'></textarea></div>
+                </details>
+                <button class="btn btn-sm" onclick="saveAccount()">Зберегти акаунт</button>
               </div>
 
               <div class="table-wrap scroll-box">
                 <table>
-                  <thead><tr><th>Акаунт</th><th>Спосіб</th><th>Статус</th><th>Перевірка</th><th style="width:175px;">Дії</th></tr></thead>
+                  <thead><tr><th>Акаунт</th><th>Спосіб</th><th>Статус</th><th>Перевірка</th><th style="width:185px;">Дії</th></tr></thead>
                   <tbody id="accountsTableBody"></tbody>
                 </table>
               </div>
@@ -528,24 +570,29 @@
             <div class="card">
               <div class="card-head">
                 <div>
-                  <h3>Проміжні звіти (кожні 2 години)</h3>
-                  <p class="card-sub">Зберігаються в базі та автоматично потрапляють у вкладку «Проміжні звіти» в Excel</p>
+                  <h3>Проміжні звіти для замовника</h3>
+                  <p class="card-sub">Історія виконаної роботи по годинах</p>
                 </div>
+                <span id="reportsCountBadge" class="tag">0 звітів</span>
               </div>
-              <div class="field"><label class="field-label">Етап звіту</label><input id="repLabel" placeholder="Звіт +2 години (14:00)" /></div>
-              <div class="field"><label class="field-label">Що зроблено за період</label><textarea id="repDone" rows="2" placeholder="Запущено розміщення по 30 майданчиках, надіслано звернення агентствам..."></textarea></div>
+              <div class="info-banner">
+                <strong>Куди зберігаються звіти:</strong> кожен доданий звіт одразу з'являється у таблиці нижче, автоматично потрапляє на окремий аркуш <strong>«Проміжні звіти» в Excel (.xlsx)</strong> і копіюється в 1 клік для відправки в чат.
+              </div>
+              <div class="field"><label class="field-label">Етап звіту</label><input id="repLabel" placeholder="Наприклад: Звіт +2 години (14:00)" /></div>
+              <div class="field"><label class="field-label">Що зроблено за період</label><textarea id="repDone" rows="2" placeholder="Опубліковано квартиру на 8 майданчиках, підготовлено тексти..."></textarea></div>
               <div class="grid-2" style="gap:8px;">
-                <div class="field"><label class="field-label">Отриманий результат</label><input id="repResult" placeholder="Опубліковано, на модерації..." /></div>
-                <div class="field"><label class="field-label">У роботі</label><input id="repProg" placeholder="Публікація роликів та фінальна перевірка" /></div>
+                <div class="field"><label class="field-label">Отриманий результат</label><input id="repResult" placeholder="5 опубліковано, 3 на модерації" /></div>
+                <div class="field"><label class="field-label">Що ще в роботі</label><input id="repProg" placeholder="Публікація на решті сайтів" /></div>
               </div>
-              <div class="field"><label class="field-label">Посилання на таблицю Google Диску</label><input id="repUrl" placeholder="https://docs.google.com/spreadsheets/d/..." /></div>
-              <div class="action-bar" style="margin-bottom:12px;">
+              <div class="field"><label class="field-label">Посилання на Google Таблицю (необов'язково)</label><input id="repUrl" placeholder="https://docs.google.com/spreadsheets/d/..." /></div>
+              <div class="action-bar" style="margin-bottom:10px;">
                 <button class="btn btn-sm" onclick="saveInterimReport()">+ Зберегти звіт</button>
-                <button class="btn btn-ghost btn-sm" onclick="copyLatestReportText()">Копіювати текст звіту</button>
+                <button class="btn btn-ghost btn-sm" onclick="copyLatestReportText()">Копіювати текст останнього звіту</button>
               </div>
+              <div id="reportFeedbackBox" class="info-banner hidden" style="margin-bottom:10px;"></div>
               <div class="table-wrap scroll-box">
                 <table>
-                  <thead><tr><th>Час</th><th>Етап</th><th>Результат</th><th></th></tr></thead>
+                  <thead><tr><th>Час</th><th>Етап та зроблене</th><th>Результат</th><th style="width:44px;"></th></tr></thead>
                   <tbody id="reportsTableBody"></tbody>
                 </table>
               </div>
@@ -554,26 +601,31 @@
             <div class="card">
               <div class="card-head">
                 <div>
-                  <h3>Вкладки Excel: WhatsApp / Facebook / Соцмережі</h3>
-                  <p class="card-sub">Усі записи автоматично потрапляють у 6-вкладочний Excel (.xlsx)</p>
+                  <h3>Додаткові канали просування (в Excel)</h3>
+                  <p class="card-sub">Облік розсилки у WhatsApp, постів у Facebook та роликів</p>
                 </div>
-                <select id="chSelect" style="width:175px;" onchange="renderChannelTable()">
-                  <option value="whatsapp">WhatsApp (Агентства)</option>
-                  <option value="facebook">Facebook (Групи)</option>
-                  <option value="socials">Соціальні мережі</option>
-                </select>
+              </div>
+              <div class="info-banner">
+                <strong>Навіщо цей блок:</strong> якщо крім сайтів нерухомості ви пишете агентствам у WhatsApp, постите в групи Facebook або викладаєте ролики — фіксуйте записи тут. При натисканні <strong>«Excel (.xlsx)»</strong> вони автоматично розкладаються по 3 окремих аркушах звіту.
+              </div>
+              <input type="hidden" id="chSelect" value="whatsapp" />
+              <div id="channelSegBar" class="seg-bar" style="margin-bottom:12px;">
+                <button class="seg-btn active" data-ch="whatsapp" onclick="switchChannelTab('whatsapp')">WhatsApp (<span id="chCntWhatsapp">0</span>)</button>
+                <button class="seg-btn" data-ch="facebook" onclick="switchChannelTab('facebook')">Facebook (<span id="chCntFacebook">0</span>)</button>
+                <button class="seg-btn" data-ch="socials" onclick="switchChannelTab('socials')">Соцмережі (<span id="chCntSocials">0</span>)</button>
               </div>
               <div class="grid-2" style="gap:8px;">
-                <div class="field"><label class="field-label">Назва (агентство / група / ролик)</label><input id="chTitle" placeholder="Назва..." /></div>
-                <div class="field"><label class="field-label">Контакт / Посилання</label><input id="chContact" placeholder="+34... або https://..." /></div>
+                <div class="field"><label class="field-label">Назва (агентство / група / ролик)</label><input id="chTitle" placeholder="Назва агентства в Іспанії..." /></div>
+                <div class="field"><label class="field-label">Контакт або посилання</label><input id="chContact" placeholder="+34... або https://..." /></div>
                 <div class="field"><label class="field-label">Статус</label><input id="chStatus" value="Надіслано" /></div>
-                <div class="field"><label class="field-label">Відповідь / Статистика</label><input id="chMetrics" placeholder="Відповідь або перегляди" /></div>
+                <div class="field"><label class="field-label">Відповідь / Перегляди</label><input id="chMetrics" placeholder="Чекаємо відповідь або 1200 переглядів" /></div>
               </div>
-              <div class="field"><label class="field-label">Причина / Примітка</label><input id="chNote" placeholder="Коментар..." /></div>
-              <button class="btn btn-sm" style="margin-bottom:12px;" onclick="saveChannelItem()">+ Додати рядок в Excel</button>
+              <div class="field"><label class="field-label">Примітка</label><input id="chNote" placeholder="Коментар..." /></div>
+              <button class="btn btn-sm" style="margin-bottom:10px;" onclick="saveChannelItem()">+ Додати запис у таблицю</button>
+              <div id="channelFeedbackBox" class="info-banner hidden" style="margin-bottom:10px;"></div>
               <div class="table-wrap scroll-box">
                 <table>
-                  <thead><tr><th>Об'єкт</th><th>Статус</th><th>Метрики / Примітка</th><th></th></tr></thead>
+                  <thead><tr><th>Об'єкт</th><th>Статус</th><th>Результат / Примітка</th><th style="width:44px;"></th></tr></thead>
                   <tbody id="channelsTableBody"></tbody>
                 </table>
               </div>
@@ -653,38 +705,45 @@
           <div class="grid-2">
             <div class="card">
               <div class="card-head">
-                <div><h3>Інспектор адаптера майданчика</h3><p class="card-sub">JSON-конфіг і готовий Python Playwright-скрипт</p></div>
+                <div><h3>Налаштування полів сайту та експорт</h3><p class="card-sub">Агент автоматично знаходить поля на сайтах; нижче — параметри обраного порталу</p></div>
                 <select id="inspectorSelect" style="width:220px;" onchange="renderInspector()"></select>
               </div>
-              <div id="inspectorBox" class="code-box"></div>
+              <div id="inspectorHumanSummary" class="info-banner" style="margin-bottom:10px;"></div>
+              <details class="adv-details">
+                <summary>Показати технічний JSON-конфіг (для розробників)</summary>
+                <div id="inspectorBox" class="code-box"></div>
+              </details>
               <div class="action-bar" style="margin-top:12px;">
-                <button class="btn btn-ghost btn-sm" onclick="downloadPlaywrightScript()">Завантажити Python Playwright скрипт</button>
+                <button class="btn btn-ghost btn-sm" onclick="downloadPlaywrightScript()">Завантажити Python-скрипт для ПК</button>
               </div>
             </div>
 
             <div class="card">
               <div class="card-head">
-                <div><h3>Підключити новий сайт вручну</h3><p class="card-sub">Idealista та Fotocasa заблоковані програмно.</p></div>
-                <span class="tag">No-code</span>
+                <div><h3>Додати власний сайт у реєстр</h3><p class="card-sub">Просто вкажіть назву й URL сторінки подачі — розширення автоматично розбере форму. Idealista та Fotocasa заблоковані.</p></div>
+                <span class="tag">2 поля</span>
               </div>
-              <div class="grid-2" style="gap:10px;">
-                <div class="field"><label class="field-label">Назва майданчика</label><input id="npName" placeholder="OLX / MundiCasa / Etsy..." /></div>
-                <div class="field"><label class="field-label">Країна</label><input id="npCountry" placeholder="Іспанія / Польща / ЄС" /></div>
-                <div class="field"><label class="field-label">Тип</label>
-                  <select id="npCategory"><option value="Портал нерухомості">Портал нерухомості</option><option value="Маркетплейс товарів">Маркетплейс товарів</option><option value="Інвестиційна">Інвестиційна</option><option value="Сайт оголошень">Сайт оголошень</option></select>
+              <div class="field"><label class="field-label">Назва сайту / маркетплейсу</label><input id="npName" placeholder="Наприклад: OLX, MundiCasa, Prom.ua..." /></div>
+              <div class="field"><label class="field-label">URL сторінки подачі оголошення</label><input id="npUrl" type="url" placeholder="https://..." /></div>
+              <details id="npAdvancedDetails" class="adv-details" style="margin-bottom:12px;">
+                <summary>Додаткові параметри (країна, мова, власні селектори — необов'язково)</summary>
+                <div class="grid-2" style="gap:10px;">
+                  <div class="field"><label class="field-label">Країна</label><input id="npCountry" value="Європа" placeholder="Іспанія / Польща / Україна" /></div>
+                  <div class="field"><label class="field-label">Тип</label>
+                    <select id="npCategory"><option value="Портал нерухомості">Портал нерухомості</option><option value="Маркетплейс товарів">Маркетплейс товарів</option><option value="Інвестиційна">Інвестиційна</option><option value="Сайт оголошень">Сайт оголошень</option></select>
+                  </div>
+                  <div class="field"><label class="field-label">Спосіб</label>
+                    <select id="npMethod"><option value="Playwright Form">Форма у Chrome (автозаповнення)</option><option value="Kyero XML Feed">Kyero XML Feed</option><option value="OpenImmo XML">OpenImmo XML</option><option value="REST API">REST API</option></select>
+                  </div>
+                  <div class="field"><label class="field-label">Мова оголошення</label>
+                    <select id="npLang"><option value="es">ES</option><option value="uk">UK</option><option value="en">EN</option><option value="de">DE</option><option value="fr">FR</option></select>
+                  </div>
                 </div>
-                <div class="field"><label class="field-label">Інтеграція</label>
-                  <select id="npMethod"><option value="Playwright Form">Playwright Form</option><option value="Kyero XML Feed">Kyero XML Feed</option><option value="OpenImmo XML">OpenImmo XML</option><option value="REST API">REST API</option></select>
-                </div>
-                <div class="field"><label class="field-label">URL подачі</label><input id="npUrl" type="url" placeholder="https://..." /></div>
-                <div class="field"><label class="field-label">Мова</label>
-                  <select id="npLang"><option value="uk">UK</option><option value="es">ES</option><option value="en">EN</option><option value="de">DE</option><option value="fr">FR</option></select>
-                </div>
-              </div>
-              <div class="field"><label class="field-label">JSON мапінгу полів</label><textarea id="npMapping" rows="4">{"category_path":"General > Listing","title_field":"input[name='title']","price_field":"input[name='price']","max_photos":15}</textarea></div>
+                <div class="field" style="margin-bottom:0;"><label class="field-label">JSON селекторів (необов'язково)</label><textarea id="npMapping" rows="3" placeholder='{"max_photos":15}'></textarea></div>
+              </details>
               <div class="action-bar" style="justify-content:space-between;">
                 <span id="npStatusMsg" class="muted"></span>
-                <button class="btn" onclick="addCustomPortal()">+ Додати майданчик</button>
+                <button class="btn" onclick="addCustomPortal()">+ Додати сайт у реєстр</button>
               </div>
             </div>
           </div>
@@ -692,7 +751,7 @@
 
         <!-- ==================== PAGE 7: BROWSER & SETTINGS ==================== -->
         <section id="page-settings" class="page-view hidden" style="display:flex;flex-direction:column;gap:16px;">
-          <div class="card" style="padding:12px 16px;">
+          <div class="card mobile-only" style="padding:12px 16px;">
             <div class="action-bar" style="justify-content:space-between;">
               <div>
                 <strong style="color:var(--green-dark);">Додаткові розділи</strong>
@@ -705,42 +764,64 @@
             </div>
           </div>
 
+          <div id="extConnectionCard" class="card">
+            <div class="card-head">
+              <div>
+                <h2>Підключення вашого Google Chrome (VerdeList Live Agent v2.0)</h2>
+                <p class="card-sub">Розширення спить на 0% у фоні й працює лише тоді, коли ви натискаєте «Запустити» — відкриває сайти прямо у вашому браузері на ваших очах.</p>
+              </div>
+              <span id="extStatusBadge" class="tag dashed">Перевірка...</span>
+            </div>
+            <div id="extStatusHint" class="info-banner">Перевіряємо зв'язок із розширенням Chrome...</div>
+            <div class="action-bar" style="margin-bottom:14px;">
+              <button id="extCheckBtn" class="btn" onclick="checkExtensionConnection(true)">Перевірити підключення</button>
+              <a id="extDownloadBtn" class="btn btn-ghost" href="/api/extension/download.zip">Завантажити розширення (.zip)</a>
+            </div>
+            <ul class="arch-list">
+              <li><strong>Крок 1. Завантажте та розпакуйте розширення</strong>Натисніть «Завантажити розширення (.zip)» вище або оновіть вже встановлену папку <code>chrome-extension</code>.</li>
+              <li><strong>Крок 2. Увімкніть у Chrome (chrome://extensions)</strong>Увімкніть «Режим розробника», натисніть «Завантажити розпаковане» (або значок оновлення ↻ на картці VerdeList AI).</li>
+              <li><strong>Крок 3. Оновіть цю сторінку (F5)</strong>Статус вище одразу стане «Підключено (v2.0.0)» — тепер кнопка «Запустити обрані» відкриває реальні сайти у вашому Chrome.</li>
+            </ul>
+          </div>
+
           <div class="card">
             <div class="card-head">
-              <div><h2>Налаштування браузера Playwright, Chrome CDP та AI</h2><p class="card-sub">Усі параметри зберігаються в базі даних і застосовуються до нових запусків</p></div>
+              <div><h2>Параметри автозаповнення, AI та бекап бази</h2><p class="card-sub">Усі налаштування зберігаються в базі даних</p></div>
             </div>
             <div class="grid-2">
               <div>
-                <div class="field">
-                  <label class="field-label">URL локального Chrome CDP</label>
-                  <div style="display:flex;gap:8px;">
-                    <input id="sCdpUrl" type="text" placeholder="http://127.0.0.1:9222" autocomplete="off" />
-                    <button id="sCdpLaunchBtn" class="btn btn-ghost" onclick="launchChromeCDP()">Відкрити Chrome</button>
-                  </div>
-                </div>
                 <div class="grid-2" style="gap:10px;">
                   <div class="field"><label class="field-label">Швидкість набору тексту</label>
                     <select id="sTypingSpeed"><option value="fast">Швидка</option><option value="normal">Звичайна</option><option value="human">Людська (плавна)</option></select>
                   </div>
-                  <div class="field"><label class="field-label">Режим без CDP</label>
+                  <div class="field"><label class="field-label">Режим локального ПК</label>
                     <select id="sBrowserMode"><option value="cdp_or_visible">Видиме вікно Chromium</option><option value="headless">Фоновий (Headless)</option></select>
                   </div>
                 </div>
                 <div class="field">
-                  <label class="field-label">Gemini API Key (опціонально — для AI Vision та AI Discovery)</label>
+                  <label class="field-label">Gemini API Key (опціонально — для AI-перекладу та AI-пошуку)</label>
                   <input id="sGeminiKey" type="password" autocomplete="new-password" placeholder="Залиште порожнім, щоб не змінювати" />
                   <div id="sGeminiHint" class="muted"></div>
                 </div>
+                <details class="adv-details">
+                  <summary>Локальний Chrome CDP (тільки якщо запускаєте сервер на ПК)</summary>
+                  <div class="field" style="margin-bottom:0;">
+                    <label class="field-label">URL локального Chrome CDP</label>
+                    <div style="display:flex;gap:8px;">
+                      <input id="sCdpUrl" type="text" placeholder="http://127.0.0.1:9222" autocomplete="off" />
+                      <button id="sCdpLaunchBtn" class="btn btn-ghost" onclick="launchChromeCDP()">Відкрити Chrome</button>
+                    </div>
+                  </div>
+                </details>
               </div>
               <div>
                 <div class="field"><label class="field-label">Заборонені майданчики (через кому)</label><input id="sExcluded" type="text" value="idealista,fotocasa" autocomplete="off" /></div>
                 <label class="check-box" style="margin-bottom:14px;">
                   <input id="sDryRun" type="checkbox" />
-                  <span><strong style="color:var(--green-dark);">Режим чернетки (Dry-Run)</strong><br/><span class="muted">Заповнює форму та завантажує фото без фінального натискання «Опублікувати».</span></span>
+                  <span><strong style="color:var(--green-dark);">Режим чернетки (без фінального кліку «Опублікувати»)</strong><br/><span class="muted">Агент заповнює форму та прикріплює фото у вашій вкладці Chrome, а ви перевіряєте й самі тиснете «Опублікувати».</span></span>
                 </label>
                 <div class="action-bar">
                   <button class="btn" onclick="saveSettings()">Зберегти налаштування</button>
-                  <a class="btn btn-ghost" href="/api/extension/download.zip">Chrome-розширення (.zip)</a>
                   <button class="btn btn-ghost" onclick="downloadBackup()">Бекап бази (JSON)</button>
                   <button class="btn btn-ghost" onclick="document.getElementById('backupFileIn').click()">Відновити бекап</button>
                   <input id="backupFileIn" type="file" accept=".json,application/json" class="hidden" onchange="restoreBackup(event)" />

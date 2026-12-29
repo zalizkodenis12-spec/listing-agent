@@ -8,21 +8,23 @@ VerdeList AI — Full-Stack FastAPI Server v5.0
 from __future__ import annotations
 
 import asyncio
+import base64
 import io
 import json
 import os
+import random
 import re
 import time
 import zipfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .agent.browser_engine import agent_runner
 from .agent.cdp_manager import check_cdp_status, launch_chrome_cdp
@@ -42,7 +44,7 @@ from .agent.http_fallback_engine import inspect_url_live
 from .agent.photo_fetcher import inspect_image_bytes, validate_public_http_url
 from .agent.url_importer import import_listing_from_url
 from .agent.xlsx_exporter import build_master_xlsx
-from .config import BASE_DIR, EXCLUDED_DEFAULT, IS_RENDER, SCREENSHOTS_DIR, UPLOADS_DIR
+from .config import BASE_DIR, DATA_DIR, EXCLUDED_DEFAULT, IS_RENDER, SCREENSHOTS_DIR, UPLOADS_DIR
 from .database import (
     add_channel_item,
     add_error_log,
@@ -50,6 +52,7 @@ from .database import (
     add_run_log,
     clear_error_logs,
     clear_run_logs,
+    compute_listing_fingerprint,
     delete_account,
     delete_channel_item,
     delete_interim_report,
@@ -58,6 +61,7 @@ from .database import (
     export_full_snapshot,
     get_account_raw,
     get_account_raw_for_portal,
+    get_existing_publication,
     get_listing,
     get_portal,
     get_publications_for_listing,
@@ -87,7 +91,7 @@ from .sandbox_portals import evaluate_sandbox_post, render_sandbox_portal_html
 
 init_db()
 
-app = FastAPI(title="VerdeList AI — Universal Listing Agent v5.0", version="5.0.0")
+app = FastAPI(title="VerdeList AI — Universal Listing Agent v6.0", version="6.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -157,7 +161,7 @@ def serve_js():
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": "verdelist-ai", "version": "5.0.0"}
+    return {"ok": True, "service": "verdelist-ai", "version": "6.0.0"}
 
 
 # ==================== LIVE SANDBOX PORTALS (GET + REAL POST) ====================
@@ -691,6 +695,228 @@ async def api_run_start(body: RunStartIn, request: Request, background_tasks: Ba
 def api_run_stop():
     agent_runner.request_stop()
     return {"ok": True}
+
+
+class PublicationReportIn(BaseModel):
+    listing_id: str
+    portal_id: str
+    portal_name: str = ""
+    status: Literal["published", "moderation", "owner_action", "error"]
+    confirmation_id: str = ""
+    listing_url: str = ""
+    note: str = ""
+    filled_fields: list[str] = Field(default_factory=list)
+    ai_summary: str = ""
+    screenshot_data_url: str = ""
+    error_code: str = ""
+    processed: int | None = None
+    total: int | None = None
+
+
+@app.post("/api/publications/report")
+def api_report_publication(body: PublicationReportIn):
+    """Receives genuine live results & real Chrome tab screenshots from VerdeList Chrome Live Agent."""
+    listing = get_listing(body.listing_id)
+    if not listing:
+        raise HTTPException(status_code=404, detail="Картку оголошення не знайдено")
+    portal = get_portal(body.portal_id)
+    pname = body.portal_name.strip() or (portal["name"] if portal else body.portal_id)
+
+    screenshot_path = ""
+    if body.screenshot_data_url and body.screenshot_data_url.strip():
+        m = re.match(r"^data:image/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$", body.screenshot_data_url.strip(), re.I)
+        if not m:
+            raise HTTPException(status_code=400, detail="Некоректний формат скріншота (очікується JPEG/PNG/WebP data URL).")
+        img_fmt = m.group(1).lower()
+        try:
+            raw_bytes = base64.b64decode(m.group(2), validate=False)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Помилка декодування base64 скріншота.")
+        if not raw_bytes or len(raw_bytes) > 8 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="Некоректний розмір скріншота.")
+        magic_ok = (
+            raw_bytes[:2] == b"\xff\xd8"
+            or raw_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+            or (len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP")
+        )
+        if not magic_ok:
+            raise HTTPException(status_code=400, detail="Файл скріншота не є валідним зображенням.")
+        ext = ".jpg" if img_fmt in ("jpeg", "jpg") else (".webp" if img_fmt == "webp" else ".png")
+        fname = f"ext_{_safe_id(body.listing_id)}_{_safe_id(body.portal_id)}_{int(time.time() * 1000)}{ext}"
+        dest = (SCREENSHOTS_DIR / fname).resolve()
+        if not dest.is_relative_to(SCREENSHOTS_DIR.resolve()):
+            raise HTTPException(status_code=400, detail="Некоректна назва файлу скріншота.")
+        dest.write_bytes(raw_bytes)
+        screenshot_path = f"/screenshots/{fname}"
+
+    pid_tag = _safe_id(body.portal_id)[:5].upper()
+    conf_id = body.confirmation_id.strip() or (
+        f"EXT-{pid_tag}-{random.randint(10000, 99999)}"
+        if body.status in ("published", "moderation")
+        else (f"GATE-{pid_tag}" if body.status == "owner_action" else f"ERR-{pid_tag}")
+    )
+    fp = listing.get("fingerprint") or compute_listing_fingerprint(listing)
+    summary = body.ai_summary.strip() or body.note.strip() or f"Chrome Live Agent ({body.status})"
+
+    pub = upsert_publication(
+        listing_id=body.listing_id,
+        fingerprint=fp,
+        portal_id=body.portal_id,
+        portal_name=pname,
+        status=body.status,
+        confirmation_id=conf_id,
+        listing_url=body.listing_url or (portal["submit_url"] if portal else ""),
+        note=body.note.strip(),
+        filled_fields=body.filled_fields,
+        screenshot_path=screenshot_path,
+        ai_summary=summary,
+    )
+
+    if body.error_code or body.status == "error":
+        add_error_log(
+            listing_id=body.listing_id,
+            portal_id=body.portal_id,
+            portal_name=pname,
+            error_code=body.error_code.strip() or "CHROME_AGENT_ERROR",
+            message=body.note.strip() or summary,
+            page_url=body.listing_url,
+            dom_hints=f"engine=chrome_extension filled={len(body.filled_fields)}",
+            screenshot_path=screenshot_path,
+        )
+
+    lvl = "error" if body.status == "error" else ("warn" if body.status == "owner_action" else "info")
+    add_run_log(
+        pname,
+        f"[Chrome Live · {body.status.upper()}] {conf_id} · {(body.note or summary)[:160]}",
+        level=lvl,
+        listing_id=body.listing_id,
+    )
+    agent_runner.record_external_report(
+        listing_id=body.listing_id,
+        portal_name=pname,
+        screenshot_url=screenshot_path,
+        ai_summary=summary,
+        filled_fields=body.filled_fields,
+        processed=body.processed,
+        total=body.total,
+        engine_mode="chrome_extension",
+    )
+    return {"ok": True, "publication": pub, "screenshot_url": screenshot_path}
+
+
+class LiveProgressIn(BaseModel):
+    listing_id: str
+    running: bool = True
+    portal_id: str = ""
+    portal_name: str = ""
+    step: int = 0
+    step_text: str = ""
+    processed: int = 0
+    total: int = 0
+    engine_mode: str = "chrome_extension"
+    log_message: str = ""
+    log_level: Literal["info", "warn", "error"] = "info"
+
+
+@app.post("/api/runs/live-progress")
+def api_live_progress(body: LiveProgressIn):
+    if agent_runner.running and agent_runner.engine_mode not in ("chrome_extension", body.engine_mode):
+        raise HTTPException(status_code=409, detail="Локальний рушій зараз зайнятий іншим запуском.")
+    agent_runner.update_external_progress(
+        listing_id=body.listing_id,
+        running=body.running,
+        portal_name=body.portal_name,
+        step=body.step,
+        step_text=body.step_text,
+        processed=body.processed,
+        total=body.total,
+        engine_mode=body.engine_mode,
+    )
+    if body.log_message.strip():
+        add_run_log(body.portal_name or "Chrome Live", body.log_message.strip(), level=body.log_level, listing_id=body.listing_id)
+    return {"ok": True, "live": agent_runner.get_live_status()}
+
+
+class XmlPortalRunIn(BaseModel):
+    listing_id: str
+    portal_id: str
+    force_retry: bool = False
+
+
+@app.post("/api/runs/xml-portal")
+def api_run_xml_portal(body: XmlPortalRunIn, request: Request):
+    listing = get_listing(body.listing_id)
+    if not listing:
+        raise HTTPException(status_code=404, detail="Картку не знайдено")
+    portal = get_portal(body.portal_id)
+    if not portal:
+        raise HTTPException(status_code=404, detail="Майданчик не знайдено")
+    method = portal.get("method", "")
+    if method not in ("Kyero XML Feed", "OpenImmo XML"):
+        raise HTTPException(status_code=400, detail="Цей майданчик не використовує XML-фід.")
+
+    fp = listing.get("fingerprint") or compute_listing_fingerprint(listing)
+    pid = portal["id"]
+    pname = portal["name"]
+
+    existing = get_existing_publication(fp, pid)
+    if not body.force_retry and existing and existing["status"] in ("published", "moderation"):
+        add_run_log(pname, f"Пропущено (дедуплікація): XML-фід вже сформовано ({existing['confirmation_id']}).", listing_id=listing["id"])
+        return {"ok": True, "skipped": True, "publication": existing, "download_url": existing.get("listing_url", "")}
+
+    portal_acc = get_account_raw_for_portal(pid)
+    if portal_acc and portal_acc.get("health_status") in ("warning", "banned"):
+        note = f"Автоматизацію призупинено: статус акаунта «{portal_acc['health_status']}»."
+        pub = upsert_publication(
+            listing_id=listing["id"], fingerprint=fp, portal_id=pid, portal_name=pname,
+            status="owner_action", confirmation_id=f"ACC-HOLD-{pid[:5].upper()}", listing_url=portal["submit_url"], note=note, ai_summary=note,
+        )
+        return {"ok": True, "skipped": False, "publication": pub, "download_url": ""}
+
+    est_cost = float(portal.get("estimated_cost_eur") or 0)
+    if portal.get("is_paid") and not listing.get("paid_approved"):
+        note = f"Платний майданчик (~€{int(est_cost)}). Власник не погодив платні розміщення."
+        pub = upsert_publication(
+            listing_id=listing["id"], fingerprint=fp, portal_id=pid, portal_name=pname,
+            status="owner_action", confirmation_id=f"PAY-{pid[:5].upper()}", listing_url=portal["submit_url"], note=note, ai_summary=note,
+        )
+        return {"ok": True, "skipped": False, "publication": pub, "download_url": ""}
+
+    if portal.get("is_paid") and listing.get("paid_approved") and float(listing.get("paid_budget_eur") or 0) > 0 and est_cost > float(listing.get("paid_budget_eur") or 0):
+        note = f"Вартість (~€{int(est_cost)}) перевищує бюджет власника (€{int(listing['paid_budget_eur'])})."
+        pub = upsert_publication(
+            listing_id=listing["id"], fingerprint=fp, portal_id=pid, portal_name=pname,
+            status="owner_action", confirmation_id=f"BUDGET-{pid[:5].upper()}", listing_url=portal["submit_url"], note=note, ai_summary=note,
+        )
+        return {"ok": True, "skipped": False, "publication": pub, "download_url": ""}
+
+    base_url = str(request.base_url).rstrip("/")
+    exports_dir = DATA_DIR / "exports"
+    exports_dir.mkdir(exist_ok=True)
+    safe_lid = _safe_id(listing["id"])
+    safe_pid = _safe_id(pid)
+    if method == "OpenImmo XML":
+        xml_content = generate_openimmo_xml(listing, base_url=base_url)
+        feed_file = exports_dir / f"openimmo_{safe_lid}_{safe_pid}.xml"
+        export_ep = "openimmo.xml"
+    else:
+        xml_content = generate_kyero_xml(listing, base_url=base_url)
+        feed_file = exports_dir / f"kyero_{safe_lid}_{safe_pid}.xml"
+        export_ep = "kyero.xml"
+    feed_file.write_text(xml_content, encoding="utf-8")
+    dl_url = f"/api/export/{export_ep}?listing_id={listing['id']}"
+    conf_id = f"XML-{safe_pid[:5].upper()}-{abs(hash(fp + pid)) % 90000 + 10000}"
+    note = f"Сформовано валідний {method} ({len(xml_content)} байт) → {feed_file.name}."
+    pub = upsert_publication(
+        listing_id=listing["id"], fingerprint=fp, portal_id=pid, portal_name=pname,
+        status="published", confirmation_id=conf_id, listing_url=dl_url, note=note,
+        filled_fields=["title", "price", "location", "specs", "photos_xml"], ai_summary=note,
+    )
+    add_run_log(pname, f"[XML · Опубліковано] {conf_id} ({len(xml_content)} байт)", listing_id=listing["id"])
+    agent_runner.record_external_report(
+        listing_id=listing["id"], portal_name=pname, ai_summary=note, filled_fields=["title", "price", "location", "specs", "photos_xml"], engine_mode="xml_feed",
+    )
+    return {"ok": True, "skipped": False, "publication": pub, "download_url": dl_url, "bytes": len(xml_content)}
 
 
 @app.post("/api/runs/resolve-owner")

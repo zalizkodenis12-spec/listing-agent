@@ -396,6 +396,60 @@ class LiveAgentRunner:
         if self.running:
             self.stop_requested = True
 
+    def update_external_progress(
+        self,
+        *,
+        listing_id: str,
+        running: bool,
+        portal_name: str = "",
+        step: int = 0,
+        step_text: str = "",
+        processed: int = 0,
+        total: int = 0,
+        engine_mode: str = "chrome_extension",
+    ) -> None:
+        self._ensure_hydrated()
+        self.running = bool(running)
+        self.active_listing_id = listing_id or self.active_listing_id
+        if portal_name:
+            self.current_portal = portal_name
+        self.current_step = int(step)
+        if step_text:
+            self.current_step_text = step_text
+        self.processed = int(processed)
+        self.total = int(total)
+        self.engine_mode = engine_mode
+        self._persist_live(self.active_listing_id)
+
+    def record_external_report(
+        self,
+        *,
+        listing_id: str,
+        portal_name: str,
+        screenshot_url: str = "",
+        ai_summary: str = "",
+        filled_fields: list[str] | None = None,
+        processed: int | None = None,
+        total: int | None = None,
+        engine_mode: str = "chrome_extension",
+    ) -> None:
+        self._ensure_hydrated()
+        self.active_listing_id = listing_id or self.active_listing_id
+        if portal_name:
+            self.current_portal = portal_name
+        if screenshot_url:
+            self.last_screenshot_url = screenshot_url
+        if ai_summary:
+            self.last_ai_summary = ai_summary
+        if filled_fields is not None:
+            self.last_filled_fields = list(filled_fields)
+        if processed is not None:
+            self.processed = int(processed)
+        if total is not None:
+            self.total = int(total)
+        self.engine_mode = engine_mode
+        self._persist_live(self.active_listing_id)
+
     async def _launch_browser_with_recovery(
         self,
         *,
@@ -454,17 +508,17 @@ class LiveAgentRunner:
                     installed = await _try_auto_install_chromium(listing_id)
                     if installed:
                         continue
-                # Layer 3: Seamless failproof HTTP/DOM engine instead of crashing!
+                # Honest reporting: never draw fake HTTP/DOM cards unless explicitly forced for CI
                 clean_reason = _format_clean_error(exc)
                 add_run_log(
-                    "HTTP/DOM Engine",
-                    f"{clean_reason} Агент переключився на автономний HTTP/DOM-рушій (аналіз форм, фото і відправка працюють).",
-                    level="warn",
+                    "Браузер",
+                    f"На сервері немає живого вікна Chrome ({clean_reason}). Для реального розміщення запустіть у режимі «Реальний Chrome (Розширення)» або на локальному ПК.",
+                    level="error",
                     listing_id=listing_id,
                 )
-                return None, None, None, False, True
+                return None, None, None, False, False
 
-        return None, None, None, False, True
+        return None, None, None, False, False
 
     async def execute_batch(
         self,
@@ -526,14 +580,14 @@ class LiveAgentRunner:
                         listing_id=listing["id"],
                     )
                 except Exception as pw_exc:
-                    use_http_fallback = True
+                    use_http_fallback = os.getenv("VERDELIST_FORCE_HTTP_FALLBACK") == "1"
                     add_run_log(
-                        "HTTP/DOM Engine",
-                        f"Playwright недоступний ({_format_clean_error(pw_exc)}) — виконую запуск через HTTP/DOM-рушій.",
-                        level="warn",
+                        "Браузер",
+                        f"Playwright недоступний на сервері ({_format_clean_error(pw_exc)}). Використовуйте Chrome Live Agent (Розширення) у вашому браузері.",
+                        level="error",
                         listing_id=listing["id"],
                     )
-                self.engine_mode = "http_dom" if use_http_fallback else ("chrome_cdp" if connected_via_cdp else "playwright")
+                self.engine_mode = "http_dom" if use_http_fallback else ("chrome_cdp" if connected_via_cdp else ("playwright" if page is not None else "unavailable"))
 
             for portal in portals:
                 if self.stop_requested:
@@ -804,8 +858,34 @@ class LiveAgentRunner:
         max_ph = int((portal.get("field_mapping") or {}).get("max_photos", 20))
         photo_files = _resolve_photo_files(listing, max_photos=max_ph)
 
-        # LAYER 3: Real HTTP/DOM Fallback Engine (runs when Chromium cannot boot on Render native Python)
-        if use_http_fallback or page is None:
+        # Honest unavailable browser error (never fake a screenshot or fake "published" status!)
+        if page is None and not use_http_fallback:
+            note = "На сервері немає живого браузера Chromium. Оберіть режим «Реальний Chrome (Розширення)», щоб агент відкрив цей сайт прямо у вашому Chrome."
+            add_error_log(
+                listing_id=listing["id"],
+                portal_id=pid,
+                portal_name=pname,
+                error_code="BROWSER_UNAVAILABLE",
+                message=note,
+                page_url=portal["submit_url"],
+            )
+            pub = upsert_publication(
+                listing_id=listing["id"],
+                fingerprint=fingerprint,
+                portal_id=pid,
+                portal_name=pname,
+                status="owner_action",
+                confirmation_id=f"EXT-REQ-{pid[:5].upper()}",
+                listing_url=portal["submit_url"],
+                note=note,
+                screenshot_path="",
+                ai_summary=note,
+            )
+            add_run_log(pname, f"[Потрібен Chrome Live Agent] {note}", level="error", listing_id=listing["id"])
+            return pub
+
+        # LAYER 3: HTTP/DOM Fallback Engine (strictly when VERDELIST_FORCE_HTTP_FALLBACK=1)
+        if use_http_fallback:
             self.current_step = 2
             self.current_step_text = f"Крок 3: HTTP/DOM-аналіз форми — {pname}"
             try:

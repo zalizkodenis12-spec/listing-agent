@@ -1,17 +1,33 @@
 {
   "manifest_version": 3,
-  "name": "VerdeList AI — Помічник розміщення",
-  "version": "1.0.0",
-  "description": "Автозаповнення форм оголошень прямо у Chrome, передача Cookies-сесії та імпорт об'єктів у VerdeList AI.",
+  "name": "VerdeList AI — Chrome Live Agent",
+  "version": "2.0.0",
+  "description": "Підключає ваш Google Chrome до VerdeList AI: наживо відкриває майданчики, заповнює форми, прикріплює реальні фото і робить справжні скріншоти. Спить на 0% у простої.",
   "permissions": [
+    "tabs",
     "activeTab",
     "scripting",
     "cookies",
     "storage"
   ],
   "host_permissions": [
+    "<all_urls>",
     "http://*/*",
     "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://listing-agent-oclw.onrender.com/*",
+        "http://127.0.0.1/*",
+        "http://localhost/*"
+      ],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
   ],
   "icons": {
     "16": "icons/icon16.png",
@@ -20,7 +36,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "VerdeList AI",
+    "default_title": "VerdeList AI — Chrome Live Agent",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

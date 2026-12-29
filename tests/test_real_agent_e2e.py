@@ -232,6 +232,7 @@ def test_07_controlled_discovery_and_non_spain_product_playwright(live_server: s
 
 
 def test_08_dry_run_mode_fills_without_submitting(live_server: str):
+    httpx.delete(f"{live_server}/api/accounts/acc-test-tucasa", timeout=5)
     httpx.post(f"{live_server}/api/settings", json={"dry_run": "1"}, timeout=5)
     try:
         r = httpx.post(
@@ -516,5 +517,183 @@ def test_18_upload_xss_security_and_invalid_input_validation(live_server: str):
     assert r_ext.status_code == 200
     with zipfile.ZipFile(io.BytesIO(r_ext.content)) as zf:
         names = zf.namelist()
-        assert "verdelist-chrome-extension/manifest.json" in names
-        assert "verdelist-chrome-extension/popup.js" in names
+        for req_f in ("manifest.json", "bridge.js", "background.js", "page_agent.js", "popup.js"):
+            assert f"verdelist-chrome-extension/{req_f}" in names
+
+
+def test_19_extension_publication_report_and_live_progress(live_server: str):
+    # Reject XSS/SVG data URL in screenshot_data_url
+    r_bad = httpx.post(
+        f"{live_server}/api/publications/report",
+        json={
+            "listing_id": "item-alicante-01",
+            "portal_id": "pisos",
+            "status": "published",
+            "screenshot_data_url": "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+        },
+        timeout=5,
+    )
+    assert r_bad.status_code == 400
+
+    # Report real progress from Chrome Live Agent
+    r_prog = httpx.post(
+        f"{live_server}/api/runs/live-progress",
+        json={
+            "listing_id": "item-alicante-01",
+            "running": True,
+            "portal_id": "pisos",
+            "portal_name": "Pisos.com",
+            "step": 3,
+            "step_text": "Заповнюю форму у Chrome...",
+            "processed": 1,
+            "total": 2,
+            "log_message": "Chrome Live Agent відкрив Pisos.com",
+        },
+        timeout=5,
+    )
+    assert r_prog.status_code == 200
+    assert r_prog.json()["live"]["engine_mode"] == "chrome_extension"
+
+    # Report real publication with valid PNG data URL screenshot
+    b64_png = base64.b64encode(TINY_PNG).decode("ascii")
+    r_rep = httpx.post(
+        f"{live_server}/api/publications/report",
+        json={
+            "listing_id": "item-alicante-01",
+            "portal_id": "pisos",
+            "portal_name": "Pisos.com",
+            "status": "published",
+            "confirmation_id": "EXT-PISOS-77777",
+            "listing_url": "https://www.pisos.com/publicar-anuncio/",
+            "note": "Опубліковано через Chrome Live Agent",
+            "filled_fields": ["title", "price", "photos(3)"],
+            "screenshot_data_url": f"data:image/png;base64,{b64_png}",
+            "processed": 1,
+            "total": 1,
+        },
+        timeout=10,
+    )
+    assert r_rep.status_code == 200
+    shot_url = r_rep.json()["screenshot_url"]
+    assert shot_url.startswith("/screenshots/ext_")
+    assert httpx.get(f"{live_server}{shot_url}", timeout=5).content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    # Mark batch finished so other tests aren't blocked
+    httpx.post(
+        f"{live_server}/api/runs/live-progress",
+        json={"listing_id": "item-alicante-01", "running": False, "step": 6, "step_text": "Завершено", "processed": 1, "total": 1},
+        timeout=5,
+    )
+
+
+def test_20_xml_portal_endpoint_and_paid_policy(live_server: str):
+    # Non-XML portal rejected cleanly with 400
+    assert httpx.post(
+        f"{live_server}/api/runs/xml-portal",
+        json={"listing_id": "item-alicante-01", "portal_id": "pisos"},
+        timeout=5,
+    ).status_code == 400
+
+    # Free XML portal yaencontre succeeds with downloadable URL
+    r_ok = httpx.post(
+        f"{live_server}/api/runs/xml-portal",
+        json={"listing_id": "item-alicante-01", "portal_id": "yaencontre", "force_retry": True},
+        timeout=10,
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["publication"]["status"] == "published"
+    assert "/api/export/kyero.xml" in r_ok.json()["download_url"]
+
+    # Paid XML portal kyero blocked for listing without paid_approved
+    r_paid = httpx.post(
+        f"{live_server}/api/runs/xml-portal",
+        json={"listing_id": "item-valencia-02", "portal_id": "kyero", "force_retry": True},
+        timeout=10,
+    )
+    assert r_paid.status_code == 200
+    assert r_paid.json()["publication"]["status"] == "owner_action"
+
+
+def test_21_real_chromium_unpacked_extension_v2_end_to_end(live_server: str, tmp_path: Path):
+    """Loads the ACTUAL unpacked chrome-extension/ v2.0.0 into Chromium, verifies live bridge handshake & real tab execution + captureVisibleTab!"""
+    import asyncio
+    from playwright.async_api import async_playwright
+
+    ext_path = str((ROOT_DIR / "chrome-extension").resolve())
+    user_data = str((tmp_path / "chrome_ext_profile").resolve())
+
+    async def _run_ext_e2e():
+        async with async_playwright() as p:
+            ctx = await p.chromium.launch_persistent_context(
+                user_data,
+                headless=False,
+                args=[
+                    "--headless=new",
+                    f"--disable-extensions-except={ext_path}",
+                    f"--load-extension={ext_path}",
+                    "--no-sandbox",
+                ],
+                viewport={"width": 1280, "height": 860},
+            )
+            try:
+                page = await ctx.new_page()
+                await page.goto(live_server, wait_until="domcontentloaded", timeout=20000)
+                # Wait for bridge.js to inject and complete VL_PING -> VL_EXT_READY
+                await page.wait_for_function(
+                    "() => document.documentElement.dataset.verdelistExtVersion === '2.0.0' && typeof extConnected !== 'undefined' && extConnected === true",
+                    timeout=12000,
+                )
+
+                # Verify sidebar badge immediately reflects v2.0.0 connected
+                badge_txt = (await page.locator("#cdpBadge").inner_text()).strip()
+                assert "2.0" in badge_txt, f"Expected v2.0 badge, got {badge_txt!r}"
+
+                # Trigger REAL VL_RUN_BATCH through the website -> bridge.js -> background.js -> real Chrome tab (/sandbox/pisos) -> page_agent.js -> captureVisibleTab -> /api/publications/report!
+                state = httpx.get(f"{live_server}/api/state?listing_id=item-alicante-01", timeout=5).json()
+                listing = next(x for x in state["listings"] if x["id"] == "item-alicante-01")
+                sandbox_portal = {
+                    "id": "pisos",
+                    "name": "Pisos.com",
+                    "lang": "es",
+                    "method": "Playwright Form",
+                    "submit_url": f"{live_server}/sandbox/pisos",
+                }
+                await page.evaluate(
+                    """([srv, listing, portal]) => {
+                        window.__vlTestDone = null;
+                        window.addEventListener('message', (e) => {
+                            if (e.data && e.data.source === 'verdelist-ext' && e.data.type === 'VL_BATCH_DONE') {
+                                window.__vlTestDone = e.data;
+                            }
+                        });
+                        window.postMessage({
+                            source: 'verdelist-web',
+                            type: 'VL_RUN_BATCH',
+                            batchId: 'e2e-ext-test',
+                            serverUrl: srv,
+                            listing,
+                            portals: [portal],
+                            dryRun: false,
+                            typingSpeed: 'fast',
+                            autoSubmit: true,
+                        }, window.location.origin);
+                    }""",
+                    [live_server, listing, sandbox_portal],
+                )
+                await page.wait_for_function("() => window.__vlTestDone !== null", timeout=30000)
+                done_payload = await page.evaluate("() => window.__vlTestDone")
+                assert done_payload["processed"] == 1
+                assert done_payload["summary"]["published"] == 1, f"Unexpected summary: {done_payload}"
+
+                # Verify real publication & real Chrome screenshot persisted in backend SQLite!
+                after = httpx.get(f"{live_server}/api/state?listing_id=item-alicante-01", timeout=5).json()
+                pub = after["publications"]["pisos"]
+                assert pub["status"] == "published"
+                assert len(pub["filled_fields"]) >= 8
+                assert pub["screenshot_path"].startswith("/screenshots/ext_")
+                shot_bytes = httpx.get(f"{live_server}{pub['screenshot_path']}", timeout=5).content
+                assert len(shot_bytes) > 5000
+            finally:
+                await ctx.close()
+
+    asyncio.run(_run_ext_e2e())

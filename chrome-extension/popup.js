@@ -1,4 +1,4 @@
-// VerdeList AI Chrome Extension (MV3) — Popup Controller & In-Page Form Filler
+// VerdeList AI Chrome Live Agent v2.0.0 — Popup Controller
 
 const DEFAULT_SERVER = "https://listing-agent-oclw.onrender.com";
 
@@ -27,6 +27,21 @@ async function saveServer(url) {
   return clean;
 }
 
+async function refreshBatchBanner() {
+  try {
+    const resp = await chrome.runtime.sendMessage({ type: "VL_POPUP_GET_STATUS" });
+    const card = document.getElementById("activeBatchCard");
+    if (resp && resp.running && resp.activeBatch) {
+      const b = resp.activeBatch;
+      card.classList.remove("hidden");
+      document.getElementById("activeBatchText").textContent =
+        `${b.currentPortal || "Майданчик"} (${b.processed}/${b.total})` + (b.awaitingUserResume ? " · очікує підтвердження" : " · виконується");
+    } else {
+      card.classList.add("hidden");
+    }
+  } catch {}
+}
+
 async function loadServerState() {
   const base = normalizeServerUrl(document.getElementById("serverUrl").value);
   const pill = document.getElementById("connPill");
@@ -52,7 +67,10 @@ async function loadServerState() {
 
     const pSel = document.getElementById("portalSelect");
     const portals = data.portals || [];
-    const tabHost = currentTab?.url ? new URL(currentTab.url).hostname.replace(/^www\./, "").toLowerCase() : "";
+    let tabHost = "";
+    try {
+      tabHost = currentTab?.url ? new URL(currentTab.url).hostname.replace(/^www\./, "").toLowerCase() : "";
+    } catch {}
     let matchedId = "";
     for (const p of portals) {
       try {
@@ -76,162 +94,6 @@ async function loadServerState() {
   }
 }
 
-// Executed directly inside the user's active Chrome tab
-function inPageFillForm(payload) {
-  const { listing, lang, photoDataUrls } = payload;
-  const texts = listing.texts || {};
-  const blk = texts[lang] || texts.es || texts.en || texts.uk || {};
-  const title = (blk.title || listing.name || "").trim();
-  const specs = listing.specs || {};
-  const findSpec = (...keys) => {
-    for (const [k, v] of Object.entries(specs)) {
-      const kl = k.toLowerCase();
-      if (keys.some((w) => kl.includes(w)) && String(v).trim()) return String(v).trim();
-    }
-    return "";
-  };
-  const description =
-    (blk.description || "").trim() ||
-    `${title}. ${listing.city || ""}, ${listing.country || ""}. ${Object.entries(specs).map(([k, v]) => `${k}: ${v}`).join(", ")}`;
-
-  const vals = {
-    contact_name: String(listing.contact_name || ""),
-    email: String(listing.email || ""),
-    phone: String(listing.phone || ""),
-    bathrooms: findSpec("ванн", "bath").replace(/[^\d]/g, ""),
-    bedrooms: findSpec("спальн", "bed", "кімнат", "комнат", "room").replace(/[^\d]/g, ""),
-    title,
-    description,
-    price: String(Math.round(Number(listing.price) || 0)),
-    currency: String(listing.currency || "EUR"),
-    category: String(listing.category_hint || "Apartment"),
-    condition: String(listing.condition || "Новий"),
-    postal_code: String(listing.postal_code || ""),
-    country: String(listing.country || ""),
-    province: String(listing.province || ""),
-    city: String(listing.city || ""),
-    district: String(listing.district || ""),
-    area: findSpec("площ", "area", "m2", "м²").replace(/[^\d.]/g, ""),
-    floor: findSpec("поверх", "этаж", "floor"),
-    year: findSpec("рік", "год", "year").replace(/[^\d]/g, ""),
-    energy: findSpec("енерго", "энерго", "cee", "energy"),
-  };
-
-  const rules = [
-    ["contact_name", ["contact_name", "seller_name", "your_name", "nombre", "контакт", "ім'я"]],
-    ["email", ["email", "e-mail", "correo", "пошта", "почта"]],
-    ["phone", ["phone", "telefono", "teléfono", "mobile", "whatsapp", "телефон", "movil"]],
-    ["bathrooms", ["bathrooms", "bathroom", "banos", "baños", "baths", "ванн"]],
-    ["bedrooms", ["bedrooms", "bedroom", "dormitorios", "habitaciones", "rooms", "спальн", "кімнат"]],
-    ["title", ["title", "titulo", "título", "headline", "заголовок", "назва", "название", "subject"]],
-    ["description", ["description", "descripcion", "descripción", "опис", "описание", "details", "body"]],
-    ["price", ["price", "precio", "prezzo", "ціна", "цена", "amount"]],
-    ["currency", ["currency", "moneda", "валюта"]],
-    ["category", ["category", "categoria", "categoría", "категорія", "категория"]],
-    ["condition", ["condition", "estado", "стан", "состояние"]],
-    ["postal_code", ["postal_code", "codigo_postal", "postal", "zip", "plz", "індекс"]],
-    ["country", ["country", "pais", "país", "країна", "страна"]],
-    ["province", ["province", "provincia", "region", "регіон", "область"]],
-    ["city", ["city", "town", "ciudad", "poblacion", "місто", "город"]],
-    ["district", ["district", "address", "direccion", "dirección", "район", "адреса"]],
-    ["area", ["area", "surface", "superficie", "metros", "m2", "sqm", "площа", "площадь"]],
-    ["floor", ["floor", "planta", "поверх", "этаж"]],
-    ["year", ["year", "baujahr", "рік", "год"]],
-    ["energy", ["energy", "cee", "epc", "енерго", "энерго"]],
-  ];
-
-  const setNativeValue = (el, v) => {
-    const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    const desc = Object.getOwnPropertyDescriptor(proto, "value");
-    if (desc && desc.set) desc.set.call(el, v);
-    else el.value = v;
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-    el.style.outline = "2px solid #32C973";
-  };
-
-  let filledCount = 0;
-  let filesAttached = 0;
-  const controls = document.querySelectorAll("input, textarea, select");
-
-  for (const el of controls) {
-    if (el.disabled) continue;
-    const type = (el.getAttribute("type") || "").toLowerCase();
-    const tag = el.tagName.toLowerCase();
-
-    if (type === "file" && photoDataUrls && photoDataUrls.length && filesAttached === 0) {
-      try {
-        const dt = new DataTransfer();
-        const limit = el.multiple ? photoDataUrls.length : 1;
-        for (let i = 0; i < limit; i++) {
-          const item = photoDataUrls[i];
-          const byteStr = atob(item.b64);
-          const arr = new Uint8Array(byteStr.length);
-          for (let j = 0; j < byteStr.length; j++) arr[j] = byteStr.charCodeAt(j);
-          dt.items.add(new File([arr], item.name, { type: item.mime }));
-        }
-        el.files = dt.files;
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-        filesAttached = dt.files.length;
-      } catch {}
-      continue;
-    }
-
-    const rect = el.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0 || type === "hidden" || type === "password") continue;
-
-    let labelTxt = el.getAttribute("aria-label") || "";
-    if (!labelTxt && el.id) {
-      const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-      if (l) labelTxt = l.textContent || "";
-    }
-    const hay = [el.name, el.id, labelTxt, el.placeholder].join(" ").toLowerCase();
-
-    if (type === "checkbox") {
-      if (["terms", "agree", "condicion", "умов", "правил", "погод"].some((k) => hay.includes(k))) {
-        if (!el.checked) el.click();
-        filledCount++;
-      }
-      continue;
-    }
-
-    let matchedVal = "";
-    for (const [canon, kws] of rules) {
-      if (!vals[canon]) continue;
-      if (canon === "title" && tag === "textarea") continue;
-      if (kws.some((kw) => hay.includes(kw))) {
-        matchedVal = vals[canon];
-        break;
-      }
-    }
-
-    if (!matchedVal) continue;
-
-    if (tag === "select") {
-      const target = matchedVal.toLowerCase();
-      const opts = Array.from(el.options || []).filter((o) => o.value && !o.disabled);
-      const hit =
-        opts.find((o) => o.value.toLowerCase() === target || o.textContent.trim().toLowerCase() === target) ||
-        opts.find((o) => o.textContent.trim().toLowerCase().includes(target) || target.includes(o.textContent.trim().toLowerCase())) ||
-        opts[0];
-      if (hit) {
-        el.value = hit.value;
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-        el.style.outline = "2px solid #32C973";
-        filledCount++;
-      }
-    } else {
-      if (type === "number") matchedVal = matchedVal.replace(/[^\d.]/g, "");
-      if (matchedVal) {
-        setNativeValue(el, matchedVal);
-        filledCount++;
-      }
-    }
-  }
-
-  return { filledCount, filesAttached };
-}
-
 async function handleFillPage() {
   if (!stateData || !currentTab?.id) return setStatus("Спочатку підключіться до сервера VerdeList.");
   const lid = document.getElementById("listingSelect").value;
@@ -246,42 +108,40 @@ async function handleFillPage() {
   btn.textContent = "Заповнюємо форму...";
 
   try {
-    // Download up to 5 real photos as base64 to pass into <input type="file">
-    const photoDataUrls = [];
-    for (const ph of (listing.photos || []).slice(0, 5)) {
-      try {
-        const r = await fetch(`${base}${ph.url}`);
-        if (!r.ok) continue;
-        const blob = await r.blob();
-        const buf = await blob.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        let bin = "";
-        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        photoDataUrls.push({
-          name: ph.name || "photo.jpg",
-          mime: blob.type || "image/jpeg",
-          b64: btoa(bin),
-        });
-      } catch {}
-    }
-
-    const lang = portal?.lang || "es";
-    const results = await chrome.scripting.executeScript({
-      target: { tabId: currentTab.id },
-      func: inPageFillForm,
-      args: [{ listing, lang, photoDataUrls }],
+    const resp = await chrome.runtime.sendMessage({
+      type: "VL_POPUP_FILL_CURRENT",
+      tabId: currentTab.id,
+      serverUrl: base,
+      listing,
+      portal: portal || { id: "current", name: "Поточна сторінка", lang: "es" },
     });
-    const out = results?.[0]?.result || { filledCount: 0, filesAttached: 0 };
-    if (out.filledCount === 0 && out.filesAttached === 0) {
-      setStatus("На цій сторінці не знайдено відкритих полів форми. Відкрийте сторінку подачі оголошення.");
-    } else {
-      setStatus(`Готово! Заповнено полів: ${out.filledCount}, прикріплено фото: ${out.filesAttached}. Перевірте форму і натисніть «Опублікувати».`);
-    }
+    if (!resp?.ok) throw new Error(resp?.error || "Не вдалося заповнити сторінку");
+    const r = resp.result || {};
+    const cnt = (r.filledFields || []).length;
+    const ph = r.filesAttached || 0;
+    setStatus(r.note || `Готово! Заповнено полів: ${cnt}, прикріплено фото: ${ph}.`);
   } catch (err) {
     setStatus(`Помилка заповнення: ${err.message}`);
   } finally {
     btn.disabled = false;
     btn.textContent = "Заповнити форму на цій сторінці";
+  }
+}
+
+async function handleOpenApp() {
+  const base = normalizeServerUrl(document.getElementById("serverUrl").value);
+  try {
+    const tabs = await chrome.tabs.query({});
+    const existing = tabs.find((t) => t.url && t.url.startsWith(base));
+    if (existing) {
+      await chrome.tabs.update(existing.id, { active: true });
+      await chrome.windows.update(existing.windowId, { focused: true });
+    } else {
+      await chrome.tabs.create({ url: base, active: true });
+    }
+    window.close();
+  } catch (err) {
+    setStatus(`Не вдалося відкрити вкладку: ${err.message}`);
   }
 }
 
@@ -366,9 +226,11 @@ async function handleImportPage() {
 document.addEventListener("DOMContentLoaded", async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   currentTab = tab || null;
-  document.getElementById("tabHostInfo").textContent = currentTab?.url
-    ? `Вкладка: ${new URL(currentTab.url).hostname}`
-    : "Вкладка: не визначено";
+  let hostLabel = "не визначено";
+  try {
+    if (currentTab?.url) hostLabel = new URL(currentTab.url).hostname;
+  } catch {}
+  document.getElementById("tabHostInfo").textContent = `Вкладка: ${hostLabel}`;
 
   const savedUrl = await getSavedServer();
   document.getElementById("serverUrl").value = savedUrl;
@@ -386,8 +248,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   document.getElementById("fillBtn").addEventListener("click", handleFillPage);
+  document.getElementById("openAppBtn").addEventListener("click", handleOpenApp);
   document.getElementById("cookiesBtn").addEventListener("click", handleSendCookies);
   document.getElementById("importBtn").addEventListener("click", handleImportPage);
+  document.getElementById("popupResumeBtn").addEventListener("click", async () => {
+    await chrome.runtime.sendMessage({ type: "VL_RESUME_PORTAL", action: "continue" });
+    await refreshBatchBanner();
+  });
+  document.getElementById("popupStopBtn").addEventListener("click", async () => {
+    await chrome.runtime.sendMessage({ type: "VL_STOP_BATCH" });
+    await refreshBatchBanner();
+  });
 
+  await refreshBatchBanner();
   await loadServerState();
 });

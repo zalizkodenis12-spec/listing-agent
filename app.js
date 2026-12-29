@@ -24,6 +24,19 @@ let lastScreenshotRendered = "";
 let lastAccPortalOptsKey = "";
 let lastInspectorOptsKey = "";
 
+// Chrome Live Agent v2.0 Extension Bridge State
+let extConnected = Boolean(document.documentElement.dataset.verdelistExtVersion);
+let extVersion = document.documentElement.dataset.verdelistExtVersion || "";
+let extRunning = false;
+let extPauseInfo = null;
+let extPingWaiters = [];
+
+// Multi-select portals state (1, several, or all)
+let selectedPortalIds = new Set();
+let portalSelectionInitialized = false;
+let lastAddedReportId = null;
+let lastAddedChannelId = null;
+
 function saveUiPref(k, v) {
   try { localStorage.setItem(k, String(v)); } catch {}
 }
@@ -172,6 +185,7 @@ async function refreshState(forceHydrateCard = false) {
       activeListingId = data.active_listing_id;
     }
     saveUiPref("vl_listing_id", activeListingId);
+    syncSelectedPortals(data.portals || []);
 
     renderTopbar();
     renderDashboard();
@@ -182,13 +196,151 @@ async function refreshState(forceHydrateCard = false) {
     if (currentPage === "reports") renderReportsAndAccounts();
     if (currentPage === "errors") renderErrorsAndLogs();
     if (currentPage === "adapters") renderInspector();
+    if (currentPage === "settings") renderExtensionCardStatus();
 
-    nextMs = data.live && data.live.running ? 900 : 6000;
+    nextMs = (extRunning || (data.live && data.live.running)) ? 1200 : 6000;
   } catch (e) {
     console.error("Помилка завантаження стану:", e);
   } finally {
     pollInFlight = false;
     pollTimer = setTimeout(() => refreshState(false), nextMs);
+  }
+}
+
+function syncSelectedPortals(portals) {
+  const validIds = new Set(portals.map(p => p.id));
+  if (!portalSelectionInitialized) {
+    portalSelectionInitialized = true;
+    const raw = localStorage.getItem("vl_selected_portals");
+    if (raw === null) {
+      selectedPortalIds = new Set(portals.map(p => p.id));
+    } else {
+      try {
+        const arr = JSON.parse(raw);
+        selectedPortalIds = new Set(Array.isArray(arr) ? arr.filter(id => validIds.has(id)) : []);
+      } catch {
+        selectedPortalIds = new Set(portals.map(p => p.id));
+      }
+    }
+  } else {
+    selectedPortalIds = new Set(Array.from(selectedPortalIds).filter(id => validIds.has(id)));
+  }
+}
+
+function persistSelectedPortals() {
+  saveUiPref("vl_selected_portals", JSON.stringify(Array.from(selectedPortalIds)));
+}
+
+function isSpainPortal(p) {
+  return /іспан|испан|spain/i.test(`${p.region_group || ""} ${p.country || ""}`);
+}
+
+function isEuropePortal(p) {
+  return /європ|европ|europe/i.test(`${p.region_group || ""}`);
+}
+
+function updateSelectionUi() {
+  const portals = appState?.portals || [];
+  const selCnt = selectedPortalIds.size;
+  const total = portals.length;
+
+  const dashBadge = document.getElementById("dashSelectedBadge");
+  const regBadge = document.getElementById("regSelectedBadge");
+  if (dashBadge) dashBadge.textContent = `Обрано: ${selCnt}`;
+  if (regBadge) regBadge.textContent = `Обрано: ${selCnt}`;
+
+  const dashBtn = document.getElementById("dashRunSelectedBtn");
+  const regBtn = document.getElementById("regRunSelectedBtn");
+  const isRunning = extRunning || Boolean(appState?.live?.running);
+  const runLabel = isRunning ? "Зупинити" : (selCnt === 0 ? "Оберіть майданчики (0)" : `Запустити обрані (${selCnt})`);
+  if (dashBtn) dashBtn.textContent = runLabel;
+  if (regBtn) regBtn.textContent = runLabel;
+
+  const heroBtn = document.getElementById("heroRunBtn");
+  if (heroBtn && !isRunning) {
+    if (selCnt === 0) heroBtn.textContent = "Оберіть майданчики (0)";
+    else if (selCnt === total && total > 0) heroBtn.textContent = `Запустити всі (${total})`;
+    else heroBtn.textContent = `Запустити обрані (${selCnt})`;
+  }
+
+  const dashAll = document.getElementById("dashSelectAllChk");
+  if (dashAll) {
+    dashAll.checked = total > 0 && selCnt === total;
+    dashAll.indeterminate = selCnt > 0 && selCnt < total;
+  }
+
+  const regAll = document.getElementById("regSelectAllChk");
+  if (regAll) {
+    const visibleIds = getFilteredPortals().map(p => p.id);
+    const visSel = visibleIds.filter(id => selectedPortalIds.has(id)).length;
+    regAll.checked = visibleIds.length > 0 && visSel === visibleIds.length;
+    regAll.indeterminate = visSel > 0 && visSel < visibleIds.length;
+  }
+}
+
+function togglePortalSelection(portalId, checked) {
+  if (checked) selectedPortalIds.add(portalId);
+  else selectedPortalIds.delete(portalId);
+  persistSelectedPortals();
+  document.querySelectorAll(`.portal-select-chk[data-portal-id="${CSS.escape(portalId)}"]`).forEach(el => { el.checked = !!checked; });
+  updateSelectionUi();
+}
+
+function toggleSelectAllVisible(scope, checked) {
+  const list = scope === "registry" ? getFilteredPortals() : (appState?.portals || []);
+  list.forEach(p => {
+    if (checked) selectedPortalIds.add(p.id);
+    else selectedPortalIds.delete(p.id);
+  });
+  persistSelectedPortals();
+  renderDashboard();
+  if (currentPage === "portals") renderPortalsTable();
+  updateSelectionUi();
+}
+
+function selectPortalsPreset(preset) {
+  const portals = appState?.portals || [];
+  if (preset === "all") selectedPortalIds = new Set(portals.map(p => p.id));
+  else if (preset === "none") selectedPortalIds = new Set();
+  else if (preset === "free") selectedPortalIds = new Set(portals.filter(p => !p.is_paid).map(p => p.id));
+  else if (preset === "spain") selectedPortalIds = new Set(portals.filter(isSpainPortal).map(p => p.id));
+  persistSelectedPortals();
+  renderDashboard();
+  if (currentPage === "portals") renderPortalsTable();
+  updateSelectionUi();
+  showToast(`Обрано майданчиків: ${selectedPortalIds.size}`);
+}
+
+function launchSelectedFromPortals() {
+  if (selectedPortalIds.size === 0) return showToast("Оберіть хоча б один майданчик галочкою");
+  switchPage("dashboard");
+  startOrStopAgent();
+}
+
+function renderExtensionCardStatus() {
+  const badge = document.getElementById("extStatusBadge");
+  const hint = document.getElementById("extStatusHint");
+  if (badge && hint) {
+    if (extConnected) {
+      badge.textContent = `Підключено (v${extVersion || "2.0"})`;
+      badge.className = "tag solid";
+      hint.innerHTML = "<strong>Готово до роботи!</strong> Ваш Google Chrome напряму підключений до VerdeList AI. Коли ви натискаєте «Запустити обрані», розширення відкриває реальний сайт у вкладці Chrome на ваших очах, заповнює форму, прикріплює фото і робить справжній скріншот.";
+    } else {
+      badge.textContent = "Не підключено";
+      badge.className = "tag dashed";
+      hint.innerHTML = "<strong>Розширення не знайдено на цій сторінці.</strong> Встановіть або оновіть розширення <strong>VerdeList AI — Chrome Live Agent v2.0</strong> у <code>chrome://extensions</code> і натисніть F5.";
+    }
+  }
+  const cdpBadge = document.getElementById("cdpBadge");
+  const cdpHint = document.getElementById("cdpHint");
+  const cdpBtn = document.getElementById("cdpLaunchBtn");
+  if (cdpBadge && cdpHint && extConnected) {
+    cdpBadge.textContent = `v${extVersion || "2.0"}`;
+    cdpBadge.className = "tag solid";
+    cdpHint.textContent = extRunning
+      ? "Виконує розміщення у вашій вкладці Chrome наживо."
+      : "Підключено до вашого Chrome (спить на 0% у простої).";
+    if (cdpBtn) { cdpBtn.classList.remove("hidden"); cdpBtn.textContent = "Налаштування Chrome"; }
   }
 }
 
@@ -204,47 +356,44 @@ function renderTopbar() {
   }
 
   const live = appState.live || {};
+  const isRunning = extRunning || Boolean(live.running);
   const heroBtn = document.getElementById("heroRunBtn");
   const statusPill = document.getElementById("liveStatusPill");
-  if (live.running) {
+  if (isRunning) {
     heroBtn.textContent = "Зупинити агента";
     heroBtn.classList.add("running");
-    statusPill.innerHTML = `<span class="dot pulse"></span> Працює (${live.processed}/${live.total})`;
+    statusPill.innerHTML = `<span class="dot pulse"></span> Працює (${live.processed || 0}/${live.total || selectedPortalIds.size || 1})`;
     statusPill.className = "pill solid";
   } else {
-    heroBtn.textContent = "Запустити агента";
     heroBtn.classList.remove("running");
     statusPill.className = "pill hidden";
   }
+  updateSelectionUi();
 
   const cdp = appState.cdp || {};
   const cdpBadge = document.getElementById("cdpBadge");
   const cdpHint = document.getElementById("cdpHint");
   const cdpBtn = document.getElementById("cdpLaunchBtn");
-  const sCdpBtn = document.getElementById("sCdpLaunchBtn");
 
-  if (appState.is_cloud) {
-    const mode = appState.live?.engine_mode;
-    cdpBadge.textContent = mode === "http_dom" ? "HTTP/DOM" : "Хмара";
+  if (extConnected) {
+    cdpBadge.textContent = `v${extVersion || "2.0"}`;
     cdpBadge.className = "tag solid";
-    cdpHint.textContent = mode === "http_dom"
-      ? "Активний хмарний HTTP/DOM-рушій аналізу та відправки форм."
-      : "Автономний рушій працює на сервері (Playwright + HTTP/DOM).";
-    if (cdpBtn) cdpBtn.classList.add("hidden");
-    if (sCdpBtn) sCdpBtn.classList.add("hidden");
-  } else if (cdp.connected) {
-    cdpBadge.textContent = "Підключено";
+    cdpHint.textContent = extRunning
+      ? "Виконує розміщення у вашій вкладці Chrome наживо."
+      : "Підключено до вашого Chrome (спить на 0% у простої).";
+    if (cdpBtn) { cdpBtn.classList.remove("hidden"); cdpBtn.textContent = "Налаштування Chrome"; }
+  } else if (!appState.is_cloud && cdp.connected) {
+    cdpBadge.textContent = "CDP ПК";
     cdpBadge.className = "tag solid";
     cdpHint.textContent = `${cdp.browser || "Chrome"} • Вкладок: ${cdp.tabs_count || 0}`;
-    if (cdpBtn) cdpBtn.classList.remove("hidden");
-    if (sCdpBtn) sCdpBtn.classList.remove("hidden");
+    if (cdpBtn) { cdpBtn.classList.remove("hidden"); cdpBtn.textContent = "Перевірити розширення"; }
   } else {
     cdpBadge.textContent = "Офлайн";
     cdpBadge.className = "tag dashed";
-    cdpHint.textContent = "Відкрийте Chrome CDP для роботи в одному видимому вікні.";
-    if (cdpBtn) cdpBtn.classList.remove("hidden");
-    if (sCdpBtn) sCdpBtn.classList.remove("hidden");
+    cdpHint.textContent = "Оновіть розширення Chrome v2.0 і перезавантажте сторінку (F5).";
+    if (cdpBtn) { cdpBtn.classList.remove("hidden"); cdpBtn.textContent = "Підключити Chrome"; }
   }
+  renderExtensionCardStatus();
 }
 
 // ==================== ПАНЕЛЬ АГЕНТА ====================
@@ -322,12 +471,14 @@ function renderDashboard() {
     const pub = pubs[p.id];
     const sb = statusBadge(pub?.status);
     const pubHref = pub?.listing_url ? safeUrl(pub.listing_url) : "";
+    const isChecked = selectedPortalIds.has(p.id);
     const resCell = pub
       ? `<div><strong>${esc(pub.confirmation_id || "—")}</strong> ${pubHref && pubHref !== "#" ? `<a href="${esc(pubHref)}" target="_blank" rel="noopener">Відкрити</a>` : ""}</div>
          <div class="muted">${esc(pub.note || "")}</div>`
       : `<span class="muted">Ще не запускалося</span>`;
     return `
       <tr>
+        <td style="text-align:center;"><input type="checkbox" class="portal-select-chk" data-portal-id="${esc(p.id)}" ${isChecked ? "checked" : ""} onchange="togglePortalSelection(${jsAttr(p.id)}, this.checked)" /></td>
         <td><strong>${idx + 1}</strong></td>
         <td><strong>${esc(p.name)}</strong><div class="muted">${esc(p.cost)}</div></td>
         <td>${esc(p.country)}</td>
@@ -336,18 +487,269 @@ function renderDashboard() {
         <td>${resCell}</td>
         <td>
           <div class="action-bar" style="gap:4px;flex-wrap:nowrap;">
-            <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(p.id)})" title="Запустити на цьому майданчику">Запуск</button>
-            ${pub?.screenshot_path ? `<button class="btn btn-ghost btn-sm" onclick="openScreenshotModal(${jsAttr(safeUrl(pub.screenshot_path))})" title="Скріншот">Фото</button>` : ""}
+            <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(p.id)})" title="Запустити ТІЛЬКИ цей майданчик">Запуск</button>
+            ${pub?.screenshot_path ? `<button class="btn btn-ghost btn-sm" onclick="openScreenshotModal(${jsAttr(safeUrl(pub.screenshot_path))})" title="Справжній скріншот">Фото</button>` : ""}
             ${p.replacement_id ? `<button class="btn btn-ghost btn-sm" onclick="replacePortal(${jsAttr(p.id)})" title="Замінити на ${esc(p.replacement_name)}">Заміна</button>` : ""}
           </div>
         </td>
       </tr>
     `;
   }).join("");
+  updateSelectionUi();
 }
 
+// ==================== CHROME LIVE AGENT BRIDGE ====================
+function pingChromeExtension(timeoutMs = 700) {
+  return new Promise((resolve) => {
+    const reqId = "ping-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+    const timer = setTimeout(() => {
+      extPingWaiters = extPingWaiters.filter(w => w.reqId !== reqId);
+      resolve(extConnected);
+    }, timeoutMs);
+    extPingWaiters.push({ reqId, resolve: (ok) => { clearTimeout(timer); resolve(ok); } });
+    window.postMessage({ source: "verdelist-web", type: "VL_PING", reqId }, window.location.origin);
+  });
+}
+
+async function checkExtensionConnection(showFeedback = false) {
+  const ok = await pingChromeExtension(800);
+  renderTopbar();
+  renderExtensionCardStatus();
+  if (showFeedback) {
+    showToast(ok ? `Chrome Live Agent v${extVersion || "2.0"} підключено та готовий!` : "Розширення не знайдено — завантажте або оновіть його у chrome://extensions і натисніть F5");
+  }
+  return ok;
+}
+
+function handleSidebarBrowserAction() {
+  if (extConnected) {
+    switchPage("settings");
+  } else {
+    checkExtensionConnection(true).then(ok => { if (!ok) openExtensionInstallModal(); });
+  }
+}
+
+function openExtensionInstallModal() {
+  document.getElementById("modalTitle").textContent = "Підключіть Chrome Live Agent v2.0";
+  document.getElementById("modalBody").innerHTML = `
+    <div class="info-banner" style="margin-bottom:12px;">
+      Щоб агент <strong>відкривав реальні сайти прямо у вашому Chrome на ваших очах</strong>, заповнював форми, прикріплював фото і робив справжні скріншоти, потрібне розширення <strong>VerdeList AI v2.0</strong> (воно спить на 0% у простої).
+    </div>
+    <ul class="arch-list" style="margin-bottom:14px;">
+      <li><strong>1. Оновіть або завантажте розширення</strong>Якщо ви вже закидали папку <code>chrome-extension</code> — просто натисніть значок оновлення <b>↻</b> на картці VerdeList AI у <code>chrome://extensions</code>. Або завантажте готовий архів нижче.</li>
+      <li><strong>2. Увімкніть «Режим розробника» в chrome://extensions</strong>Натисніть «Завантажити розпаковане» і оберіть папку <code>chrome-extension</code>.</li>
+      <li><strong>3. Натисніть F5 на цій сторінці</strong>У лівому нижньому кутку з'явиться зелений статус <b>Chrome Live Agent v2.0</b>.</li>
+    </ul>
+    <div class="action-bar">
+      <a class="btn" href="/api/extension/download.zip">Завантажити розширення (.zip)</a>
+      <button class="btn btn-ghost" onclick="closeModal(); checkExtensionConnection(true);">Перевірити підключення</button>
+      <button class="btn btn-ghost" onclick="closeModal(); document.getElementById('runTargetMode').value='local_playwright'; saveUiPref('vl_run_mode','local_playwright'); showToast('Перемкнуто на режим локального ПК / XML');">Локальний ПК / XML</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.remove("hidden");
+}
+
+function renderPauseBanner() {
+  const box = document.getElementById("extPauseBanner");
+  if (!box) return;
+  if (!extPauseInfo) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  document.getElementById("extPauseTitle").textContent = `Пауза на «${extPauseInfo.portalName}» — потрібна ваша дія у вкладці Chrome`;
+  document.getElementById("extPauseText").textContent = extPauseInfo.message || "Увійдіть в акаунт або пройдіть перевірку у відкритій вкладці, потім натисніть «Продовжити».";
+}
+
+function resumeExtensionPortal(action = "continue") {
+  window.postMessage({ source: "verdelist-web", type: "VL_RESUME_PORTAL", action }, window.location.origin);
+  extPauseInfo = null;
+  renderPauseBanner();
+  showToast(action === "submitted" ? "Фіксуємо результат і переходимо далі..." : "Продовжуємо заповнення у вкладці Chrome...");
+}
+
+function skipExtensionPortal() {
+  window.postMessage({ source: "verdelist-web", type: "VL_SKIP_PORTAL" }, window.location.origin);
+  extPauseInfo = null;
+  renderPauseBanner();
+  showToast("Майданчик пропущено");
+}
+
+window.addEventListener("message", (event) => {
+  if (event.source !== window || !event.data || event.data.source !== "verdelist-ext") return;
+  const msg = event.data;
+
+  if (msg.type === "VL_EXT_READY" || msg.type === "VL_PONG") {
+    extConnected = true;
+    extVersion = msg.version || "2.0.0";
+    if (typeof msg.running === "boolean") extRunning = msg.running;
+    if (msg.activeBatch?.awaitingUserResume && msg.activeBatch?.pauseContext) {
+      extPauseInfo = msg.activeBatch.pauseContext;
+      renderPauseBanner();
+    }
+    extPingWaiters.forEach(w => w.resolve(true));
+    extPingWaiters = [];
+    renderExtensionCardStatus();
+    if (appState) renderTopbar();
+    return;
+  }
+
+  if (msg.type === "VL_BATCH_STARTED") {
+    extRunning = true;
+    extPauseInfo = null;
+    renderPauseBanner();
+    if (appState) renderTopbar();
+    return;
+  }
+
+  if (msg.type === "VL_STEP") {
+    extRunning = true;
+    if (appState?.live) {
+      appState.live.running = true;
+      appState.live.current_portal = msg.portalName || "";
+      appState.live.current_step = msg.step ?? 2;
+      appState.live.current_step_text = msg.stepText || "";
+      appState.live.processed = msg.index || 0;
+      appState.live.total = msg.total || 1;
+      if (msg.filledFields) appState.live.last_filled_fields = msg.filledFields;
+      renderDashboard();
+      renderTopbar();
+    }
+    return;
+  }
+
+  if (msg.type === "VL_PORTAL_PAUSED") {
+    extPauseInfo = { portalId: msg.portalId, portalName: msg.portalName, message: msg.message, reason: msg.reason };
+    renderPauseBanner();
+    if (msg.screenshotDataUrl) {
+      const shotBox = document.getElementById("liveScreenshotBox");
+      if (shotBox) shotBox.innerHTML = `<img src="${esc(msg.screenshotDataUrl)}" alt="Скріншот вкладки Chrome" onclick="openScreenshotModal(${jsAttr(msg.screenshotDataUrl)})" />`;
+    }
+    showToast(`Пауза на ${msg.portalName}: потрібна ваша дія у вкладці Chrome`);
+    refreshState(false);
+    return;
+  }
+
+  if (msg.type === "VL_PORTAL_DONE") {
+    extPauseInfo = null;
+    renderPauseBanner();
+    if (msg.screenshotDataUrl) {
+      const shotBox = document.getElementById("liveScreenshotBox");
+      if (shotBox) shotBox.innerHTML = `<img src="${esc(msg.screenshotDataUrl)}" alt="Скріншот вкладки Chrome" onclick="openScreenshotModal(${jsAttr(msg.screenshotDataUrl)})" />`;
+    }
+    refreshState(false);
+    return;
+  }
+
+  if (msg.type === "VL_BATCH_DONE") {
+    extRunning = false;
+    extPauseInfo = null;
+    renderPauseBanner();
+    const s = msg.summary || {};
+    showToast(msg.stopped
+      ? `Зупинено (${msg.processed}/${msg.total})`
+      : `Готово у Chrome: опубліковано ${s.published || 0}, модерація ${s.moderation || 0}, дія власника ${s.owner_action || 0}`
+    );
+    refreshState(false);
+    return;
+  }
+
+  if (msg.type === "VL_ERROR") {
+    extRunning = false;
+    extPauseInfo = null;
+    renderPauseBanner();
+    showToast(msg.message || "Помилка розширення Chrome");
+    if (appState) renderTopbar();
+  }
+});
+
 // ==================== КЕРУВАННЯ АГЕНТОМ ====================
+async function launchPortalsInternal(portalIds, forceRetry = false) {
+  const mode = document.getElementById("runTargetMode")?.value || "extension";
+  const allPortals = appState?.portals || [];
+  const chosen = allPortals.filter(p => portalIds.includes(p.id));
+  if (!chosen.length) return showToast("Оберіть хоча б один майданчик галочкою");
+
+  const listing = getActiveListing();
+  if (!listing) return showToast("Оберіть картку оголошення");
+
+  if (mode === "extension") {
+    const pubs = appState?.publications || {};
+    const filtered = forceRetry
+      ? chosen
+      : chosen.filter(p => !["published", "moderation"].includes(pubs[p.id]?.status));
+    if (!filtered.length) return showToast("Усі обрані майданчики вже подано раніше (дедуплікація).");
+
+    const xmlPortals = filtered.filter(p => p.method === "Kyero XML Feed" || p.method === "OpenImmo XML");
+    const browserPortals = filtered.filter(p => p.method !== "Kyero XML Feed" && p.method !== "OpenImmo XML");
+
+    if (browserPortals.length > 0 && !extConnected) {
+      const ok = await pingChromeExtension(700);
+      if (!ok) {
+        openExtensionInstallModal();
+        return;
+      }
+    }
+
+    // Handle XML feeds directly on server (real downloadable XML files)
+    if (xmlPortals.length > 0) {
+      for (const xp of xmlPortals) {
+        try {
+          await api("/api/runs/xml-portal", {
+            method: "POST",
+            body: JSON.stringify({ listing_id: listing.id, portal_id: xp.id, force_retry: forceRetry }),
+          });
+        } catch (e) { showToast(`${xp.name}: ${e.message}`); }
+      }
+      await refreshState(false);
+    }
+
+    if (browserPortals.length > 0) {
+      const settings = appState?.settings || {};
+      extRunning = true;
+      renderTopbar();
+      window.postMessage(
+        {
+          source: "verdelist-web",
+          type: "VL_RUN_BATCH",
+          batchId: "vl-" + Date.now(),
+          serverUrl: window.location.origin,
+          listing,
+          portals: browserPortals,
+          dryRun: settings.dry_run === "1",
+          typingSpeed: settings.typing_speed || "normal",
+          autoSubmit: settings.dry_run !== "1",
+        },
+        window.location.origin
+      );
+      showToast(`Відкриваємо ${browserPortals.length} сайт(ів) у вашому Chrome наживо...`);
+    } else {
+      showToast(`Сформовано XML-фідів: ${xmlPortals.length}`);
+    }
+    return;
+  }
+
+  // Local Playwright / XML mode (strictly real URLs, never fake sandbox!)
+  try {
+    await api("/api/runs/start", {
+      method: "POST",
+      body: JSON.stringify({ listing_id: activeListingId, portal_ids: chosen.map(p => p.id), force_retry: forceRetry, use_sandbox_urls: false }),
+    });
+    showToast(`Запущено локальний Playwright / XML для ${chosen.length} майданчиків`);
+    refreshState();
+  } catch (e) { showToast(e.message); }
+}
+
 async function startOrStopAgent() {
+  if (extRunning) {
+    window.postMessage({ source: "verdelist-web", type: "VL_STOP_BATCH" }, window.location.origin);
+    extRunning = false;
+    extPauseInfo = null;
+    renderPauseBanner();
+    showToast("Зупиняємо роботу у вкладці Chrome...");
+    renderTopbar();
+    return;
+  }
   if (appState?.live?.running) {
     try {
       await api("/api/runs/stop", { method: "POST" });
@@ -356,55 +758,27 @@ async function startOrStopAgent() {
     } catch (e) { showToast(e.message); }
     return;
   }
-  const useSandbox = document.getElementById("runTargetMode").value === "sandbox";
-  try {
-    await api("/api/runs/start", {
-      method: "POST",
-      body: JSON.stringify({ listing_id: activeListingId, portal_ids: [], force_retry: false, use_sandbox_urls: useSandbox }),
-    });
-    showToast(useSandbox ? "Запущено реальний Playwright по 30 тестових формах" : "Запущено реальний Playwright / XML по реєстру");
-    refreshState();
-  } catch (e) { showToast(e.message); }
+  const ids = Array.from(selectedPortalIds);
+  if (!ids.length) return showToast("Поставте галочки навпроти потрібних майданчиків нижче");
+  await launchPortalsInternal(ids, false);
 }
 
 async function runDeduplication() {
-  const useSandbox = document.getElementById("runTargetMode").value === "sandbox";
-  try {
-    await api("/api/runs/start", {
-      method: "POST",
-      body: JSON.stringify({ listing_id: activeListingId, portal_ids: [], force_retry: false, use_sandbox_urls: useSandbox }),
-    });
-    showToast("Повторний запуск: уже подані майданчики буде пропущено");
-    refreshState();
-  } catch (e) { showToast(e.message); }
+  const ids = Array.from(selectedPortalIds);
+  if (!ids.length) return showToast("Оберіть хоча б один майданчик");
+  await launchPortalsInternal(ids, false);
 }
 
 async function retryErrorsOnly() {
   const pubs = appState.publications || {};
   const ids = (appState.portals || []).filter(p => pubs[p.id]?.status === "error").map(p => p.id);
   if (!ids.length) return showToast("Немає майданчиків зі статусом «Помилка»");
-  const useSandbox = document.getElementById("runTargetMode").value === "sandbox";
-  try {
-    await api("/api/runs/start", {
-      method: "POST",
-      body: JSON.stringify({ listing_id: activeListingId, portal_ids: ids, force_retry: true, use_sandbox_urls: useSandbox }),
-    });
-    showToast(`Перезапуск майданчиків із помилками (${ids.length})`);
-    refreshState();
-  } catch (e) { showToast(e.message); }
+  await launchPortalsInternal(ids, true);
 }
 
 async function runSinglePortal(portalId) {
-  const useSandbox = document.getElementById("runTargetMode").value === "sandbox";
   switchPage("dashboard");
-  try {
-    await api("/api/runs/start", {
-      method: "POST",
-      body: JSON.stringify({ listing_id: activeListingId, portal_ids: [portalId], force_retry: true, use_sandbox_urls: useSandbox }),
-    });
-    showToast("Запущено вибраний майданчик у Playwright");
-    refreshState();
-  } catch (e) { showToast(e.message); }
+  await launchPortalsInternal([portalId], true);
 }
 
 async function resolveOwnerActions() {
@@ -418,6 +792,11 @@ async function resolveOwnerActions() {
 async function replacePortal(portalId) {
   try {
     const res = await api(`/api/portals/${encodeURIComponent(portalId)}/replace`, { method: "POST" });
+    if (selectedPortalIds.has(portalId)) {
+      selectedPortalIds.delete(portalId);
+      selectedPortalIds.add(res.portal.id);
+      persistSelectedPortals();
+    }
     showToast(`Замінено на ${res.portal.name}`);
     refreshState();
   } catch (e) { showToast(e.message); }
@@ -789,17 +1168,19 @@ function renderReportsAndAccounts() {
         </td>
       </tr>
     `;
-  }).join("") : `<tr><td colspan="5" class="muted">Немає підключених акаунтів. Додайте свій реальний акаунт, Cookies JSON або API-токен у формі ліворуч.</td></tr>`;
+  }).join("") : `<tr><td colspan="5" class="muted">Немає збережених акаунтів. Додайте акаунт у формі вище (або просто увійдіть на сайт у своєму Chrome — розширення використає вашу сесію автоматично).</td></tr>`;
 
   const reps = appState.interim_reports || [];
+  const repBadge = document.getElementById("reportsCountBadge");
+  if (repBadge) repBadge.textContent = `${reps.length} звітів`;
   document.getElementById("reportsTableBody").innerHTML = reps.length ? reps.map(r => `
-    <tr>
+    <tr class="${lastAddedReportId === r.id ? "row-flash" : ""}">
       <td class="muted" style="white-space:nowrap;">${formatTs(r.created_ts)}</td>
-      <td><strong>${esc(r.report_label)}</strong><div class="muted">${esc(r.done_summary.slice(0, 90))}</div></td>
-      <td>${esc(r.result_summary)}</td>
+      <td><strong>${esc(r.report_label)}</strong><div class="muted">${esc(r.done_summary.slice(0, 110))}</div></td>
+      <td>${esc(r.result_summary || "—")}</td>
       <td><button class="btn btn-ghost btn-sm" onclick="deleteReport(${Number(r.id)})">✕</button></td>
     </tr>
-  `).join("") : `<tr><td colspan="4" class="muted">Звітів ще немає</td></tr>`;
+  `).join("") : `<tr><td colspan="4" class="muted">Звітів ще немає — заповніть поля вище та натисніть «+ Зберегти звіт».</td></tr>`;
 
   renderChannelTable();
 }
@@ -875,13 +1256,23 @@ async function saveInterimReport() {
   const url = document.getElementById("repUrl").value.trim();
   if (!done) return showToast("Опишіть, що зроблено за період");
   try {
-    await api("/api/reports", {
+    const res = await api("/api/reports", {
       method: "POST",
       body: JSON.stringify({ report_label: label, done_summary: done, result_summary: result, in_progress: prog, sheet_url: url }),
     });
+    lastAddedReportId = res.report?.id || null;
+    document.getElementById("repLabel").value = "";
     document.getElementById("repDone").value = "";
-    showToast("Проміжний звіт збережено");
-    refreshState();
+    document.getElementById("repResult").value = "";
+    document.getElementById("repProg").value = "";
+    await refreshState(false);
+    const totalReps = (appState?.interim_reports || []).length;
+    const fb = document.getElementById("reportFeedbackBox");
+    if (fb) {
+      fb.classList.remove("hidden");
+      fb.innerHTML = `<strong>Звіт «${esc(label)}» збережено!</strong> Він з'явився першим у таблиці нижче (усього: ${totalReps}) і вже автоматично включений до вкладки <strong>«Проміжні звіти»</strong> у файлі Excel (.xlsx).`;
+    }
+    showToast("Проміжний звіт збережено в таблицю та Excel");
   } catch (e) { showToast(e.message); }
 }
 
@@ -897,27 +1288,50 @@ function copyLatestReportText() {
   copyText(txt);
 }
 
+function switchChannelTab(ch) {
+  const inp = document.getElementById("chSelect");
+  if (inp) inp.value = ch;
+  document.querySelectorAll("#channelSegBar .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.ch === ch));
+  const titleEl = document.getElementById("chTitle");
+  const contactEl = document.getElementById("chContact");
+  if (titleEl && contactEl) {
+    if (ch === "whatsapp") { titleEl.placeholder = "Назва агентства в Іспанії..."; contactEl.placeholder = "+34 600 ..."; }
+    else if (ch === "facebook") { titleEl.placeholder = "Назва групи Facebook..."; contactEl.placeholder = "https://facebook.com/groups/..."; }
+    else { titleEl.placeholder = "Назва ролика (TikTok / Reels / Shorts)..."; contactEl.placeholder = "https://tiktok.com/... або YouTube"; }
+  }
+  renderChannelTable();
+}
+
 function renderChannelTable() {
+  const all = appState.channel_items || [];
+  const cntWa = all.filter(x => x.channel === "whatsapp").length;
+  const cntFb = all.filter(x => x.channel === "facebook").length;
+  const cntSoc = all.filter(x => x.channel === "socials").length;
+  if (document.getElementById("chCntWhatsapp")) document.getElementById("chCntWhatsapp").textContent = cntWa;
+  if (document.getElementById("chCntFacebook")) document.getElementById("chCntFacebook").textContent = cntFb;
+  if (document.getElementById("chCntSocials")) document.getElementById("chCntSocials").textContent = cntSoc;
+
   const ch = document.getElementById("chSelect")?.value || "whatsapp";
-  const items = (appState.channel_items || []).filter(x => x.channel === ch);
+  const items = all.filter(x => x.channel === ch);
   document.getElementById("channelsTableBody").innerHTML = items.map(x => `
-    <tr>
+    <tr class="${lastAddedChannelId === x.id ? "row-flash" : ""}">
       <td><strong>${esc(x.title)}</strong><div class="muted">${esc(x.contact_or_url)}</div></td>
       <td><span class="tag white">${esc(x.status)}</span><div class="muted">${esc(x.action_dt)}</div></td>
       <td><div>${esc(x.response_or_metrics)}</div><div class="muted">${esc(x.reason_or_note)}</div></td>
       <td><button class="btn btn-ghost btn-sm" onclick="deleteChannelItem(${Number(x.id)})">✕</button></td>
     </tr>
-  `).join("") || `<tr><td colspan="4" class="muted">Записів поки немає</td></tr>`;
+  `).join("") || `<tr><td colspan="4" class="muted">Записів для цього каналу поки немає.</td></tr>`;
 }
 
 async function saveChannelItem() {
   const title = document.getElementById("chTitle").value.trim();
   if (!title) return showToast("Вкажіть назву");
+  const ch = document.getElementById("chSelect").value;
   try {
-    await api("/api/channels", {
+    const res = await api("/api/channels", {
       method: "POST",
       body: JSON.stringify({
-        channel: document.getElementById("chSelect").value,
+        channel: ch,
         title,
         contact_or_url: document.getElementById("chContact").value.trim(),
         status: document.getElementById("chStatus").value.trim() || "У роботі",
@@ -925,10 +1339,19 @@ async function saveChannelItem() {
         reason_or_note: document.getElementById("chNote").value.trim(),
       }),
     });
+    lastAddedChannelId = res.item?.id || null;
     document.getElementById("chTitle").value = "";
     document.getElementById("chContact").value = "";
-    showToast("Рядок додано до Excel");
-    refreshState();
+    document.getElementById("chMetrics").value = "";
+    document.getElementById("chNote").value = "";
+    await refreshState(false);
+    const chName = ch === "whatsapp" ? "WhatsApp" : (ch === "facebook" ? "Facebook" : "Соціальні мережі");
+    const fb = document.getElementById("channelFeedbackBox");
+    if (fb) {
+      fb.classList.remove("hidden");
+      fb.innerHTML = `<strong>Додано «${esc(title)}»!</strong> Запис збережено в таблиці нижче та на аркуші <strong>«${chName}»</strong> в Excel (.xlsx).`;
+    }
+    showToast(`Запис додано в таблицю «${chName}»`);
   } catch (e) { showToast(e.message); }
 }
 
@@ -938,33 +1361,41 @@ async function deleteChannelItem(id) {
 }
 
 // ==================== МАЙДАНЧИКИ ТА ПОШУК ====================
-function renderPortalsTable() {
-  const portals = appState.portals || [];
-  const pubs = appState.publications || {};
-  document.getElementById("regCountLbl").textContent = portals.length;
-
+function getFilteredPortals() {
+  const portals = appState?.portals || [];
+  const pubs = appState?.publications || {};
   const q = (document.getElementById("fSearch")?.value || "").toLowerCase();
   const reg = document.getElementById("fRegion")?.value || "all";
   const cat = document.getElementById("fCategory")?.value || "all";
   const st = document.getElementById("fStatus")?.value || "all";
 
-  const filtered = portals.filter(p => {
+  return portals.filter(p => {
     const pSt = pubs[p.id]?.status || "pending";
     if (q && !(p.name + " " + p.country + " " + p.submit_url + " " + p.method).toLowerCase().includes(q)) return false;
-    if (reg === "Іспанія" && p.region_group !== "Іспанія") return false;
-    if (reg === "Європа" && p.region_group !== "Європа") return false;
-    if (reg === "other" && (p.region_group === "Іспанія" || p.region_group === "Європа")) return false;
+    if (reg === "Іспанія" && !isSpainPortal(p)) return false;
+    if (reg === "Європа" && !isEuropePortal(p)) return false;
+    if (reg === "other" && (isSpainPortal(p) || isEuropePortal(p))) return false;
     if (cat !== "all" && p.category !== cat) return false;
     if (st !== "all" && pSt !== st) return false;
     return true;
   });
+}
+
+function renderPortalsTable() {
+  const portals = appState.portals || [];
+  const pubs = appState.publications || {};
+  document.getElementById("regCountLbl").textContent = portals.length;
+
+  const filtered = getFilteredPortals();
 
   document.getElementById("portalsTableBody").innerHTML = filtered.map((p, idx) => {
     const pub = pubs[p.id];
     const sb = statusBadge(pub?.status);
     const pUrl = safeUrl(p.submit_url);
+    const isChecked = selectedPortalIds.has(p.id);
     return `
       <tr>
+        <td style="text-align:center;"><input type="checkbox" class="portal-select-chk" data-portal-id="${esc(p.id)}" ${isChecked ? "checked" : ""} onchange="togglePortalSelection(${jsAttr(p.id)}, this.checked)" /></td>
         <td><strong>${idx + 1}</strong></td>
         <td>
           <strong>${esc(p.name)}</strong><br/>
@@ -982,13 +1413,14 @@ function renderPortalsTable() {
         <td><span class="${sb.cls}">${esc(sb.label)}</span></td>
         <td>
           <div class="action-bar" style="gap:4px;flex-wrap:nowrap;">
-            <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(p.id)})" title="Запустити">Запуск</button>
+            <button class="btn btn-ghost btn-sm" onclick="runSinglePortal(${jsAttr(p.id)})" title="Запустити ТІЛЬКИ цей майданчик">Запуск</button>
             <button class="btn btn-ghost btn-sm" onclick="deletePortal(${jsAttr(p.id)})" title="Видалити">✕</button>
           </div>
         </td>
       </tr>
     `;
-  }).join("") || `<tr><td colspan="7" class="muted">Майданчиків за фільтром не знайдено</td></tr>`;
+  }).join("") || `<tr><td colspan="8" class="muted">Майданчиків за фільтром не знайдено</td></tr>`;
+  updateSelectionUi();
 }
 
 async function inspectPortalUrl() {
@@ -1116,35 +1548,49 @@ function renderInspector() {
   }
   const p = portals.find(x => x.id === sel.value) || portals[0];
   if (!p) return;
+  const fm = p.field_mapping || {};
+  const sumEl = document.getElementById("inspectorHumanSummary");
+  if (sumEl) {
+    sumEl.innerHTML =
+      `<strong>${esc(p.name)}</strong> (${esc(p.country)})<br/>` +
+      `Спосіб роботи: <strong>${esc(p.method)}</strong> · Мова: <strong>${esc((p.lang || "es").toUpperCase())}</strong> · Ліміт фото: <strong>${Number(fm.max_photos || 15)}</strong><br/>` +
+      `URL подачі: <a href="${esc(safeUrl(p.submit_url))}" target="_blank" rel="noopener">${esc(p.submit_url)}</a>` +
+      (p.limitation ? `<div class="muted" style="margin-top:4px;">Особливості: ${esc(p.limitation)}</div>` : "");
+  }
   document.getElementById("inspectorBox").textContent = JSON.stringify({
     id: p.id, name: p.name, country: p.country, method: p.method,
     submit_url: p.submit_url, lang: p.lang, limitation: p.limitation,
-    replacement: p.replacement_name, field_mapping: p.field_mapping,
+    replacement: p.replacement_name, field_mapping: fm,
   }, null, 2);
 }
 
 async function addCustomPortal() {
   const msg = document.getElementById("npStatusMsg");
   msg.textContent = "";
-  let mapping = {};
-  try { mapping = JSON.parse(document.getElementById("npMapping").value); }
-  catch { msg.textContent = "Помилка в JSON мапінгу"; return; }
+  const rawMap = (document.getElementById("npMapping")?.value || "").trim();
+  let mapping = { max_photos: 15 };
+  if (rawMap) {
+    try { mapping = JSON.parse(rawMap); }
+    catch { msg.textContent = "Помилка в JSON мапінгу"; return; }
+  }
   try {
     const res = await api("/api/portals", {
       method: "POST",
       body: JSON.stringify({
         name: document.getElementById("npName").value.trim(),
-        country: document.getElementById("npCountry").value.trim() || "Європа",
-        category: document.getElementById("npCategory").value,
-        method: document.getElementById("npMethod").value,
+        country: (document.getElementById("npCountry")?.value || "").trim() || "Європа",
+        category: document.getElementById("npCategory")?.value || "Портал нерухомості",
+        method: document.getElementById("npMethod")?.value || "Playwright Form",
         submit_url: document.getElementById("npUrl").value.trim(),
-        lang: document.getElementById("npLang").value,
+        lang: document.getElementById("npLang")?.value || "es",
         field_mapping: mapping,
       }),
     });
     document.getElementById("npName").value = "";
     document.getElementById("npUrl").value = "";
-    showToast(`Майданчик «${res.portal.name}» додано`);
+    selectedPortalIds.add(res.portal.id);
+    persistSelectedPortals();
+    showToast(`Сайт «${res.portal.name}» додано та обрано для запуску`);
     refreshState();
   } catch (e) { msg.textContent = e.message; showToast(e.message); }
 }
@@ -1171,6 +1617,7 @@ function hydrateSettings() {
   document.getElementById("sGeminiHint").textContent = s.gemini_api_key_set === "1"
     ? "Ключ збережено на сервері."
     : "Ключ не задано — використовується вбудований DOM-аналізатор і Content Studio без API.";
+  renderExtensionCardStatus();
 }
 
 async function saveSettings() {
@@ -1210,7 +1657,8 @@ async function restoreBackup(event) {
 
 // ==================== МОДАЛКА ====================
 function openScreenshotModal(url) {
-  const safe = safeUrl(url);
+  const isDataImg = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(String(url || ""));
+  const safe = isDataImg ? url : safeUrl(url);
   if (safe === "#") return showToast("Зображення недоступне");
   document.getElementById("modalTitle").textContent = "Перегляд зображення";
   document.getElementById("modalBody").innerHTML = `<img src="${esc(safe)}" style="width:100%;border-radius:10px;border:1px solid var(--green-border);" onerror="this.outerHTML='<div class=muted>Файл зображення недоступний.</div>'" />`;
@@ -1222,11 +1670,19 @@ function closeModal() { document.getElementById("modalBackdrop").classList.add("
 // ==================== ІНІЦІАЛІЗАЦІЯ ====================
 document.addEventListener("DOMContentLoaded", () => {
   const savedMode = localStorage.getItem("vl_run_mode");
-  if (savedMode && document.getElementById("runTargetMode")) {
-    document.getElementById("runTargetMode").value = savedMode;
+  const modeSel = document.getElementById("runTargetMode");
+  if (modeSel) {
+    if (savedMode === "extension" || savedMode === "local_playwright") {
+      modeSel.value = savedMode;
+    } else {
+      modeSel.value = "extension";
+      saveUiPref("vl_run_mode", "extension");
+    }
   }
   const savedSub = localStorage.getItem("vl_portals_subtab");
   if (savedSub) switchPortalsSubTab(savedSub);
+
+  pingChromeExtension(600);
 
   document.querySelectorAll("input, textarea").forEach(el => {
     if (!el.getAttribute("autocomplete")) el.setAttribute("autocomplete", "off");
